@@ -14,6 +14,8 @@ import { openAdvancedSearch } from './views/search.js';
 import { renderSidebar } from './views/sidebar.js';
 import { initKeys } from './keys.js';
 import { createLock } from '/kit/js/lock.js';
+import { createUndo } from '/kit/js/undo.js';
+import { openHelp } from '/kit/js/help.js';
 import { parseQuickAdd } from './quickadd.js';
 
 // Same order as the server: consecutive colors differ in hue.
@@ -53,6 +55,33 @@ class App {
     this.loadId = 0;
     this.queue = Promise.resolve(); // serializes keyboard edits
     this.lockScreen = createLock({ appName: 'Calendar', onUnlocked: () => this.afterLogin() });
+    // u undoes. An event deleted then created again by an undo gets a new
+    // name: older entries follow it through `renamed`.
+    this.undos = createUndo({ toast });
+    this.renamed = new Map(); // "calendar/name" → name
+  }
+
+  /** The current name of an event an undo entry refers to. */
+  liveName(calendarId, name) {
+    while (this.renamed.has(`${calendarId}/${name}`)) name = this.renamed.get(`${calendarId}/${name}`);
+    return name;
+  }
+
+  /** Puts an event back as it was (times, title…): the undo of an edit. */
+  async restoreEvent(old, scope) {
+    const body = { ...this.payload(old), scope, recurrence_id: old.recurrence_id || '' };
+    if (old.restoreRule !== undefined) body.rrule = old.restoreRule;
+    // After the keyboard moves still on their way (nudge), in order.
+    const ok = await (this.queue = this.queue.then(() => this.run(() => api.events.update(old.calendar_id, this.liveName(old.calendar_id, old.name), body))));
+    if (!ok) return false;
+    await this.reload({ force: true });
+    return true;
+  }
+
+  /** Records how to undo an edit of e, when it can be undone. */
+  recordEdit(label, old, scope, { quiet = false } = {}) {
+    if (old.recurring && scope !== 'this') return null; // a whole series: not kept
+    return this.undos.push({ label, undo: () => this.restoreEvent(old, scope) }, { quiet });
   }
 
   async start() {
@@ -354,7 +383,11 @@ class App {
     });
   }
 
-  async createEvent(fields, { select = true, silent = false } = {}) {
+  /**
+   * Creates an event. label (text, or a function of the new event) is the
+   * toast, with Undo; record: false for the undo of a deletion itself.
+   */
+  async createEvent(fields, { select = true, label = 'Event created', record = true } = {}) {
     const body = this.payload(fields);
     if (fields.rrule) body.rrule = fields.rrule;
     if (!body.calendar_id) body.calendar_id = this.defaultCalendar()?.id;
@@ -370,7 +403,21 @@ class App {
     if (select) this.state.selected = e.key;
     this.render();
     if (select) this.viewEl?.reveal?.(e);
-    if (!silent) toast('Event created', { type: 'success' });
+    if (record) {
+      const { calendar_id: calendarId, name } = created;
+      this.undos.push({
+        label: typeof label === 'function' ? label(e) : label,
+        undo: async () => {
+          const ok = await this.run(async () => {
+            await api.events.remove(calendarId, this.liveName(calendarId, name), { scope: 'all' });
+            return true;
+          });
+          if (!ok) return false;
+          await this.reload({ force: true });
+          return true;
+        },
+      });
+    }
     this.reload({ force: true });
     return e;
   }
@@ -388,8 +435,12 @@ class App {
     }
     const body = { ...this.payload(fields), scope, recurrence_id: e.recurrence_id || '' };
     if (fields.rruleChanged) body.rrule = fields.rrule;
+    const old = { ...e, name: this.liveName(e.calendar_id, e.name) };
+    if (fields.rruleChanged) old.restoreRule = e.rrule || '';
     const updated = await this.run(() => api.events.update(e.calendar_id, e.name, body));
     if (!updated) return false;
+    // Moved to another calendar: the old one no longer holds it.
+    if (fields.calendar_id === e.calendar_id) this.recordEdit('Event saved', old, scope);
     prefs.set('lastCalendar', fields.calendar_id);
     this.state.selected = hydrate(updated).key;
     await this.reload({ force: true });
@@ -399,8 +450,7 @@ class App {
   /** Drop of a drag: moves the event, or copies it with Ctrl. */
   async dropEvent(e, { allDay, start, end }, copy) {
     if (copy) {
-      await this.createEvent({ ...e, all_day: allDay, start, end, rrule: '' }, { silent: true });
-      toast('Event copied', { type: 'success' });
+      await this.createEvent({ ...e, all_day: allDay, start, end, rrule: '' }, { label: 'Event copied' });
       return;
     }
     let scope = 'all';
@@ -408,13 +458,15 @@ class App {
       scope = await this.chooseScope('Move');
       if (!scope) return;
     }
+    const old = { ...e };
     // Optimistic: show the move right away.
     const local = this.eventByKey(e.key);
     if (local) Object.assign(local, hydrate({ ...local, ...wireTimes(allDay, start, end), all_day: allDay }), { key: local.key });
     this.state.selected = e.key;
     this.render();
     const body = { ...this.payload(e, { all_day: allDay, start, end }), scope, recurrence_id: e.recurrence_id || '' };
-    await this.run(() => api.events.update(e.calendar_id, e.name, body));
+    const moved = await this.run(() => api.events.update(e.calendar_id, e.name, body));
+    if (moved) this.recordEdit('Event moved', old, scope);
     await this.reload({ force: true });
   }
 
@@ -439,15 +491,25 @@ class App {
     });
     if (this.state.selected === e.key) this.state.selected = null;
     this.render();
-    const undo = !e.recurring ? { label: 'Undo', run: () => this.createEvent({ ...e, rrule: '' }, { silent: true }) } : null;
-    toast({ this: 'Occurrence deleted', following: 'This and the following events deleted' }[scope] || 'Event deleted', { action: undo });
+    const label = { this: 'Occurrence deleted', following: 'This and the following events deleted' }[scope] || 'Event deleted';
+    if (e.recurring) toast(label); // a series and its exceptions: not kept
+    else {
+      this.undos.push({
+        label,
+        undo: async () => {
+          const back = await this.createEvent({ ...e, rrule: '' }, { select: false, record: false });
+          if (!back) return false;
+          this.renamed.set(`${e.calendar_id}/${this.liveName(e.calendar_id, e.name)}`, back.name);
+          return true;
+        },
+      });
+    }
     this.reload({ force: true });
     return true;
   }
 
   async duplicate(e) {
-    await this.createEvent({ ...e, rrule: '' }, { silent: true });
-    toast('Event duplicated', { type: 'success' });
+    await this.createEvent({ ...e, rrule: '' }, { label: 'Event duplicated' });
   }
 
   copySelected() {
@@ -476,7 +538,7 @@ class App {
       end = new Date(start.getTime() + (c.end - c.start));
     }
     const target = this.calendarOf(c.calendar_id)?.source_url ? this.defaultCalendar()?.id : c.calendar_id;
-    await this.createEvent({ ...c, calendar_id: target, start, end, rrule: '' }, { silent: true });
+    await this.createEvent({ ...c, calendar_id: target, start, end, rrule: '' }, { label: 'Event pasted' });
   }
 
   /**
@@ -500,6 +562,8 @@ class App {
       end = new Date(Math.max(start.getTime() + 15 * MINUTE, end.getTime() + resize * MINUTE));
     }
     if (start.getTime() === e.start.getTime() && end.getTime() === e.end.getTime()) return;
+    // Each step undoes on its own, without a toast for every key press.
+    this.recordEdit(resize ? 'Duration changed' : 'Event moved', { ...e }, e.recurring ? 'this' : 'all', { quiet: true });
     Object.assign(e, hydrate({ ...e, ...wireTimes(e.all_day, start, end) }), { key: e.key });
     if (days && this.state.view !== 'day' && this.days().includes(e.startDay)) this.state.anchor = e.startDay;
     this.render();
@@ -568,11 +632,8 @@ class App {
       const e = await this.createEvent({
         calendar_id: calendar.value, title: r.title, location: r.location, notes: '',
         all_day: r.allDay, start: r.start, end: r.end, rrule: r.rrule,
-      }, { silent: true });
-      if (e) {
-        if (!this.days().includes(e.startDay)) this.setAnchor(e.startDay);
-        toast(`Added on ${dayLabel(e.startDay)}${e.all_day ? '' : ` at ${hhmm(e.start)}`}`, { type: 'success' });
-      }
+      }, { label: (e) => `Added on ${dayLabel(e.startDay)}${e.all_day ? '' : ` at ${hhmm(e.start)}`}` });
+      if (e && !this.days().includes(e.startDay)) this.setAnchor(e.startDay);
     };
     input.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
@@ -887,38 +948,7 @@ class App {
 
   openHelp() {
     if (topModal()?.el.classList.contains('help')) return topModal().close();
-    const row = (keys, label) => h('div', { class: 'help-row' }, h('span', null, label), h('span', { class: 'help-keys' }, keys.map((k) => h('kbd', null, k))));
-    openModal({
-      title: 'Keyboard shortcuts',
-      className: 'help',
-      body: h('div', { class: 'help-grid' },
-        h('section', null,
-          h('h3', { class: 'help-title' }, 'Navigation'),
-          row(['h', 'l'], 'Previous / next period'),
-          row(['t'], 'Today'),
-          row(['d', 'w', 'm'], '3 days / week / month view'),
-          row(['g'], 'Go to a date'),
-          row(['j', 'k'], 'Next / previous event'),
-          row(['/'], 'Search'),
-          row(['Tab'], 'Advanced search (in the search)'),
-          row(['?'], 'This help'),
-          row(['Esc'], 'Close, leave a field, clear selection'),
-          h('h3', { class: 'help-title' }, 'Mouse'),
-          row(['Drag'], 'Create, move or resize'),
-          row(['Ctrl', 'Drag'], 'Copy the event')),
-        h('section', null,
-          h('h3', { class: 'help-title' }, 'Events'),
-          row(['a'], 'New event on the focused day'),
-          row(['q'], 'Quick add in one line'),
-          row(['Enter'], 'Open the selected event'),
-          row(['x'], 'Delete'),
-          row(['y', 'p'], 'Copy / paste on the focused day'),
-          row(['J', 'K'], 'Move 15 minutes later / earlier'),
-          row(['L', 'H'], 'Move one day later / earlier'),
-          row(['+', '-'], 'Lengthen / shorten by 15 minutes'),
-          h('h3', { class: 'help-title' }, 'Editor'),
-          row(['Ctrl', 'Enter'], 'Save'))),
-    });
+    openHelp('Keyboard shortcuts', this.keyTable());
   }
 
   // -------------------------------------------------------------------------

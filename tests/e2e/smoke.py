@@ -167,8 +167,19 @@ def desktop(browser):
     expect(page.locator(".event", has_text="Deep work")).to_have_count(0)
     page.get_by_role("button", name="Undo").click()
     expect(page.locator(".event", has_text="Deep work")).to_have_count(1)
+    # u goes further back: the paste (the event brought back above, under
+    # its new name), then the keyboard moves one by one.
+    page.keyboard.press("u")
+    expect(page.locator(".event", has_text="Deep work")).to_have_count(0)
     page.keyboard.press("h")
     page.wait_for_timeout(300)
+    page.keyboard.press("u")
+    expect(column(page, 1).locator(".event", has_text="Deep work")).to_contain_text("10:30 – 12:00")
+    page.keyboard.press("u")
+    expect(column(page, 1).locator(".event", has_text="Deep work")).to_contain_text("10:15 – 11:45")
+    page.keyboard.press("?")
+    expect(page.locator(".modal.help")).to_contain_text("Undo")
+    page.keyboard.press("Escape")
 
     # Quick add.
     page.keyboard.press("q")
