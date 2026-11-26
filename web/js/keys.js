@@ -6,7 +6,7 @@
 // Components that handle a key themselves call preventDefault(), and this
 // handler then ignores it.
 
-import { escapeTopLayer, topModal, isPopoverOpen } from './ui/overlay.js';
+import { escapeTopLayer, topModal, isPopoverOpen } from '/kit/js/overlay.js';
 import { isTextInput } from './dom.js';
 import { SNAP } from './views/grid.js';
 

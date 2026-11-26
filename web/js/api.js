@@ -3,12 +3,9 @@
 
 import { TZ } from './dates.js';
 
-export class ApiError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.status = status;
-  }
-}
+import { ApiError } from '/kit/js/errors.js';
+
+export { ApiError };
 
 let unauthorizedHandler = () => {};
 
@@ -51,14 +48,6 @@ const del = (path) => request('DELETE', path);
 const id = encodeURIComponent;
 
 export const api = {
-  auth: {
-    status: () => get('/api/auth/status'),
-    setup: (password) => post('/api/auth/setup', { password }),
-    login: (password) => post('/api/auth/login', { password }),
-    logout: () => post('/api/auth/logout'),
-    changePassword: (oldPassword, newPassword) =>
-      post('/api/auth/change-password', { old_password: oldPassword, new_password: newPassword }),
-  },
 
   info: () => get('/api/info'),
 

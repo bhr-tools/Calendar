@@ -5,7 +5,7 @@
 import { api } from '../api.js';
 import { h, icon } from '../dom.js';
 import { MONTHS, WEEKDAYS_SHORT, hydrate, parseISO, spanLabel } from '../dates.js';
-import { openModal } from '../ui/overlay.js';
+import { openModal } from '/kit/js/overlay.js';
 
 const PERIODS = [['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past']];
 

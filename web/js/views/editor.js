@@ -2,7 +2,7 @@
 // the grid. Both build the payload of the API and hand it back to the app.
 
 import { h, icon, mapsUrl } from '../dom.js';
-import { openModal, openPopover } from '../ui/overlay.js';
+import { openModal, openPopover } from '/kit/js/overlay.js';
 import { MINUTE, RRULE_DAYS, WEEKDAYS, addDays, atMinutes, dayLabel, daysBetween, hhmm, isoDate, minutesOf, parseISO, rruleLabel } from '../dates.js';
 import { dateField, durationLabel, timeField } from '../ui/fields.js';
 

@@ -3,10 +3,10 @@ module github.com/bhr-tools/calendar
 go 1.26.0
 
 require (
+	github.com/bhr-tools/kit v0.1.12
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
 	github.com/google/uuid v1.6.0
 	github.com/teambition/rrule-go v1.8.2
-	modernc.org/sqlite v1.61.0
 )
 
 require (
@@ -18,4 +18,5 @@ require (
 	modernc.org/libc v1.79.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
+	modernc.org/sqlite v1.61.0 // indirect
 )

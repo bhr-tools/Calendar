@@ -1,6 +1,8 @@
 package api
 
 import (
+	"github.com/bhr-tools/kit/auth"
+
 	"bytes"
 	"encoding/json"
 	"io"
@@ -30,7 +32,7 @@ func setup(t *testing.T) (*httptest.Server, string) {
 	}
 	paris, _ := time.LoadLocation("Europe/Paris")
 	svc := &events.Service{Store: store, Loc: paris}
-	srv := httptest.NewServer(New(store, svc, &feeds.Refresher{Store: store, Loc: paris}, true).Handler())
+	srv := httptest.NewServer(New(store, svc, &feeds.Refresher{Store: store, Loc: paris}, noAuth(t, store)).Handler())
 	t.Cleanup(srv.Close)
 	return srv, c.ID
 }
@@ -144,7 +146,7 @@ func TestPublishedFeed(t *testing.T) {
 	c, _ := store.CreateCalendar(db.CalendarInput{Name: "Personal"})
 	paris, _ := time.LoadLocation("Europe/Paris")
 	svc := &events.Service{Store: store, Loc: paris}
-	a := New(store, svc, &feeds.Refresher{Store: store, Loc: paris}, true)
+	a := New(store, svc, &feeds.Refresher{Store: store, Loc: paris}, noAuth(t, store))
 	mux := http.NewServeMux()
 	mux.Handle("/api/", a.Handler())
 	mux.HandleFunc("GET "+FeedPrefix, a.Feed)
@@ -242,4 +244,14 @@ func TestEditSubscriptionAddress(t *testing.T) {
 	if status := call(t, srv, "PATCH", "/api/calendars/"+local, map[string]any{"url": "https://example.com/x.ics"}, nil); status != 400 {
 		t.Fatalf("address on a local calendar: %d", status)
 	}
+}
+
+// noAuth is the kit's auth with -no-auth.
+func noAuth(t *testing.T, store *db.Store) *auth.Auth {
+	t.Helper()
+	a, err := auth.New(store.DB(), SessionCookie, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
 }

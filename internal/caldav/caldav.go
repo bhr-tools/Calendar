@@ -52,7 +52,9 @@ var Colors = map[string]string{
 type Handler struct {
 	Store  *db.Store
 	Events *events.Service
-	NoAuth bool
+	// Passwords checks the master password (the kit's auth); nil: no
+	// password (-no-auth).
+	Passwords Passwords
 
 	authMu    sync.Mutex
 	authKey   [32]byte // sha256 of the last accepted password
@@ -101,18 +103,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Passwords is what CalDAV needs of the master password.
+type Passwords interface {
+	PasswordStamp() (string, error)
+	VerifyPassword(password string) (bool, error)
+}
+
 // authorized checks HTTP Basic credentials against the master password. The
 // user name is ignored. A successful check is cached: clients authenticate
 // every request, and hashing the password each time would be slow.
 func (h *Handler) authorized(r *http.Request) bool {
-	if h.NoAuth {
+	if h.Passwords == nil {
 		return true
 	}
 	_, password, ok := r.BasicAuth()
 	if !ok {
 		return false
 	}
-	stamp, err := h.Store.PasswordStamp()
+	stamp, err := h.Passwords.PasswordStamp()
 	if err != nil || stamp == "" {
 		// No password yet: set one in the web app first.
 		return false
@@ -124,7 +132,7 @@ func (h *Handler) authorized(r *http.Request) bool {
 	if h.authStamp == stamp && time.Now().Before(h.authUntil) && subtle.ConstantTimeCompare(key[:], h.authKey[:]) == 1 {
 		return true
 	}
-	ok, err = h.Store.VerifyPassword(password)
+	ok, err = h.Passwords.VerifyPassword(password)
 	if err != nil || !ok {
 		time.Sleep(failedDelay)
 		return false

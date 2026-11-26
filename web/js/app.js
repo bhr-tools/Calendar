@@ -6,13 +6,14 @@ import {
   MINUTE, MONTHS, MONTHS_SHORT, addDays, addMonths, dayLabel, hhmm, hydrate, isoDate, longDayLabel,
   parseISO, todayISO, weekStart, wireTimes,
 } from './dates.js';
-import { closeAllModals, closePopover, confirmDialog, openMenu, openModal, toast, topModal } from './ui/overlay.js';
+import { closePopover, confirmDialog, openMenu, openModal, toast, topModal } from '/kit/js/overlay.js';
 import { renderGrid } from './views/grid.js';
 import { renderMonth } from './views/month.js';
 import { openDraftForm, openEditor } from './views/editor.js';
 import { openAdvancedSearch } from './views/search.js';
 import { renderSidebar } from './views/sidebar.js';
 import { initKeys } from './keys.js';
+import { createLock } from '/kit/js/lock.js';
 import { parseQuickAdd } from './quickadd.js';
 
 // Same order as the server: consecutive colors differ in hue.
@@ -39,7 +40,6 @@ const prefs = {
 class App {
   constructor() {
     this.state = {
-      auth: { no_auth: false, has_password: true, authenticated: false },
       view: prefs.get('view', isMobile() ? 'day' : 'week'), // day (three days) | week | month
       anchor: todayISO(), // the focused day
       today: todayISO(),
@@ -52,6 +52,7 @@ class App {
     this.viewEl = null;
     this.loadId = 0;
     this.queue = Promise.resolve(); // serializes keyboard edits
+    this.lockScreen = createLock({ appName: 'Calendar', onUnlocked: () => this.afterLogin() });
   }
 
   async start() {
@@ -68,7 +69,7 @@ class App {
 
   /** Follows the day and the server while the app stays open. */
   tick() {
-    if (!this.state.auth.authenticated || document.visibilityState !== 'visible') return;
+    if (!this.authenticated || document.visibilityState !== 'visible') return;
     if (todayISO() !== this.state.today) {
       this.state.today = todayISO();
       this.render();
@@ -77,18 +78,16 @@ class App {
     if (!topModal()) this.reload();
   }
 
+  get authenticated() {
+    return this.lockScreen.status.authenticated;
+  }
+
   async boot() {
-    let status;
     try {
-      status = await api.auth.status();
+      await this.lockScreen.start();
     } catch (err) {
       this.showFatal(err);
-      return;
     }
-    this.state.auth = status;
-    if (!status.no_auth && !status.has_password) return this.showSetup();
-    if (!status.authenticated) return this.showLogin();
-    await this.loadAll();
   }
 
   // -------------------------------------------------------------------------
@@ -878,7 +877,7 @@ class App {
         h('p', null, h('strong', null, 'Android: '), 'DAVx⁵ › Login with URL and user name, with the CalDAV address.'),
         h('p', null, h('strong', null, 'Thunderbird: '), 'New calendar › On the network, with the CalDAV address.'),
         h('p', null, h('strong', null, 'Google Calendar, Outlook: '), 'they cannot log in to CalDAV. Give them a read-only secret address instead: calendar menu (⋯) › Secret address.'),
-        info.no_auth ? h('p', { class: 'form-error' }, 'This instance has no password: set one before exposing it to the internet.') : null),
+        this.lockScreen.status.no_auth ? h('p', { class: 'form-error' }, 'This instance has no password: set one before exposing it to the internet.') : null),
     });
   }
 
@@ -894,7 +893,7 @@ class App {
       className: 'help',
       body: h('div', { class: 'help-grid' },
         h('section', null,
-          h('h3', { class: 'field-label' }, 'Navigation'),
+          h('h3', { class: 'help-title' }, 'Navigation'),
           row(['h', 'l'], 'Previous / next period'),
           row(['t'], 'Today'),
           row(['d', 'w', 'm'], '3 days / week / month view'),
@@ -904,11 +903,11 @@ class App {
           row(['Tab'], 'Advanced search (in the search)'),
           row(['?'], 'This help'),
           row(['Esc'], 'Close, leave a field, clear selection'),
-          h('h3', { class: 'field-label' }, 'Mouse'),
+          h('h3', { class: 'help-title' }, 'Mouse'),
           row(['Drag'], 'Create, move or resize'),
           row(['Ctrl', 'Drag'], 'Copy the event')),
         h('section', null,
-          h('h3', { class: 'field-label' }, 'Events'),
+          h('h3', { class: 'help-title' }, 'Events'),
           row(['a'], 'New event on the focused day'),
           row(['q'], 'Quick add in one line'),
           row(['Enter'], 'Open the selected event'),
@@ -917,7 +916,7 @@ class App {
           row(['J', 'K'], 'Move 15 minutes later / earlier'),
           row(['L', 'H'], 'Move one day later / earlier'),
           row(['+', '-'], 'Lengthen / shorten by 15 minutes'),
-          h('h3', { class: 'field-label' }, 'Editor'),
+          h('h3', { class: 'help-title' }, 'Editor'),
           row(['Ctrl', 'Enter'], 'Save'))),
     });
   }
@@ -926,112 +925,14 @@ class App {
   // Authentication
   // -------------------------------------------------------------------------
 
-  passwordForm({ title, intro, fields, submitLabel, dismissible, onSubmit }) {
-    const error = h('div', { class: 'form-error', hidden: true });
-    const inputs = fields.map((f) => h('input', {
-      type: 'password', class: 'input', placeholder: f.placeholder, autocomplete: f.autocomplete, attrs: { 'aria-label': f.label },
-    }));
-    const submit = h('button', { type: 'submit', class: 'button primary wide' }, submitLabel);
-    const form = h('form', { class: 'auth-form' },
-      intro ? h('p', { class: 'dialog-message' }, intro) : null,
-      error,
-      fields.map((f, i) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, f.label), inputs[i])),
-      submit);
-    let modal;
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      error.hidden = true;
-      submit.disabled = true;
-      try {
-        const message = await onSubmit(inputs.map((i) => i.value));
-        if (message) {
-          error.textContent = message;
-          error.hidden = false;
-        } else {
-          modal.close();
-        }
-      } catch (err) {
-        error.textContent = err.message;
-        error.hidden = false;
-      } finally {
-        submit.disabled = false;
-      }
-    });
-    modal = openModal({ title, body: form, className: 'dialog auth', dismissible });
-    return modal;
-  }
-
-  showSetup() {
-    closeAllModals({ keepUndismissible: false });
-    this.state.auth.authenticated = false;
-    this.passwordForm({
-      title: 'Welcome to Calendar',
-      intro: 'Choose a master password to protect this instance. Calendar apps (CalDAV) use it too. You can change it later.',
-      fields: [
-        { label: 'Master password', placeholder: 'At least 4 characters', autocomplete: 'new-password' },
-        { label: 'Confirm password', placeholder: 'Repeat the password', autocomplete: 'new-password' },
-      ],
-      submitLabel: 'Set password and continue',
-      dismissible: false,
-      onSubmit: async ([password, confirm]) => {
-        if (password.length < 4) return 'The password must be at least 4 characters long.';
-        if (password !== confirm) return 'The passwords do not match.';
-        await api.auth.setup(password);
-        this.afterLogin();
-        return null;
-      },
-    });
-  }
-
   showLogin() {
-    if (topModal()?.el.classList.contains('auth')) return;
-    closeAllModals({ keepUndismissible: false });
     closePopover();
-    this.state.auth.authenticated = false;
-    this.passwordForm({
-      title: 'Calendar is locked',
-      intro: 'Enter your master password to unlock.',
-      fields: [{ label: 'Password', placeholder: 'Master password', autocomplete: 'current-password' }],
-      submitLabel: 'Unlock',
-      dismissible: false,
-      onSubmit: async ([password]) => {
-        if (!password) return 'Enter your password.';
-        await api.auth.login(password);
-        this.afterLogin();
-        return null;
-      },
-    });
+    this.lockScreen.showLogin();
   }
 
   async afterLogin() {
-    this.state.auth = { ...this.state.auth, has_password: true, authenticated: true };
+    document.getElementById('auth-menu').hidden = this.lockScreen.status.no_auth;
     await this.loadAll();
-  }
-
-  changePassword() {
-    this.passwordForm({
-      title: 'Change password',
-      intro: 'Calendar apps connected over CalDAV will ask for the new password.',
-      fields: [
-        { label: 'Current password', placeholder: 'Current master password', autocomplete: 'current-password' },
-        { label: 'New password', placeholder: 'At least 4 characters', autocomplete: 'new-password' },
-        { label: 'Confirm new password', placeholder: 'Repeat the new password', autocomplete: 'new-password' },
-      ],
-      submitLabel: 'Update password',
-      dismissible: true,
-      onSubmit: async ([current, next, confirm]) => {
-        if (next.length < 4) return 'The new password must be at least 4 characters long.';
-        if (next !== confirm) return 'The new passwords do not match.';
-        await api.auth.changePassword(current, next);
-        toast('Password updated. Other devices were signed out.', { type: 'success' });
-        return null;
-      },
-    });
-  }
-
-  async lock() {
-    await this.run(() => api.auth.logout());
-    this.showLogin();
   }
 
   showFatal(err) {
@@ -1086,12 +987,10 @@ class App {
     $('settings-menu').addEventListener('click', () => openMenu($('settings-menu'), [
       { label: 'Connect a calendar app', icon: 'phone', run: () => this.openConnect() },
       { label: 'Keyboard shortcuts', icon: 'search', hint: '?', run: () => this.openHelp() },
-      ...(this.state.auth.no_auth ? [] : [
-        'separator',
-        { label: 'Change password', icon: 'key', run: () => this.changePassword() },
-        { label: 'Lock', icon: 'lock', run: () => this.lock() },
-      ]),
     ], { title: 'Settings' }));
+    const lock = $('auth-menu');
+    lock.append(icon('lock'));
+    lock.addEventListener('click', () => this.lockScreen.menu(lock));
     $('connect-button').addEventListener('click', () => this.openConnect());
     $('fab').addEventListener('click', () => this.openQuickAdd());
     $('status-help').addEventListener('click', () => this.openHelp());

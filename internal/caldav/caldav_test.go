@@ -1,6 +1,8 @@
 package caldav
 
 import (
+	"github.com/bhr-tools/kit/auth"
+
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +30,11 @@ func setup(t *testing.T) (*client, *db.Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	if err := store.SetPassword(password); err != nil {
+	locks, err := auth.New(store.DB(), "calendar_session", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := locks.SetPassword(password); err != nil {
 		t.Fatal(err)
 	}
 	c, err := store.CreateCalendar(db.CalendarInput{Name: "Personal", Color: "pine"})
@@ -36,7 +42,7 @@ func setup(t *testing.T) (*client, *db.Store, string) {
 		t.Fatal(err)
 	}
 	paris, _ := time.LoadLocation("Europe/Paris")
-	h := &Handler{Store: store, Events: &events.Service{Store: store, Loc: paris}}
+	h := &Handler{Store: store, Events: &events.Service{Store: store, Loc: paris}, Passwords: locks}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return &client{t: t, srv: srv}, store, c.ID

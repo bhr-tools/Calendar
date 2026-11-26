@@ -3,7 +3,7 @@
 // on an empty part of a day creates an all-day event.
 
 import { h } from '../dom.js';
-import { follow } from '../drag.js';
+import { follow } from '/kit/js/pointer.js';
 import { WEEKDAYS_SHORT, addDays, daysBetween, hhmm, isoDate, isoWeek, parseISO } from '../dates.js';
 
 export function renderMonth(app, days, month) {

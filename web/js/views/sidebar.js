@@ -2,7 +2,7 @@
 // Clicking a calendar shows or hides its events.
 
 import { h, icon } from '../dom.js';
-import { openMenu } from '../ui/overlay.js';
+import { openMenu } from '/kit/js/overlay.js';
 
 export function renderSidebar(app, list) {
   list.replaceChildren(...app.state.calendars.map((c) => {

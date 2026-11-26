@@ -3,7 +3,7 @@
 // event moves it (with Ctrl: copies it), dragging its bottom edge resizes it.
 
 import { h } from '../dom.js';
-import { follow } from '../drag.js';
+import { follow } from '/kit/js/pointer.js';
 import { MINUTE, WEEKDAYS_SHORT, addDays, atMinutes, daysBetween, hhmm, hourLabel, isoDate, isoWeek, minutesOf, parseISO } from '../dates.js';
 
 export const SNAP = 15; // minutes

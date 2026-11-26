@@ -18,6 +18,26 @@
         "type": "github"
       }
     },
+    "kit": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795715282,
+        "narHash": "sha256-h3FnKYj5Om43WOw2Oht2ht7RWen1LfVSb+aMZq8AAag=",
+        "owner": "bhr-tools",
+        "repo": "kit",
+        "rev": "0bd2a763db8d1ea6ed5bc66a8689c954952f024c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bhr-tools",
+        "repo": "kit",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1792773339,
@@ -37,6 +57,7 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "kit": "kit",
         "nixpkgs": "nixpkgs"
       }
     },
