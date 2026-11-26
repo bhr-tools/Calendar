@@ -776,6 +776,8 @@ select.input { cursor: pointer; }
   body.has-modal .fab, body.sidebar-open .fab { display: none; }
   .sheet .draft-form { width: 100%; }
   .modal.editor .modal-footer .button-label { display: none; }
+  /* A pushed page without a header: the title field clears the status bar. */
+  .modal.editor .modal-body { padding-top: calc(16px + env(safe-area-inset-top)); }
   .search-filters { gap: 8px; }
   .search-row { padding: 10px 6px; }
 }

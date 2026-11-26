@@ -9,7 +9,7 @@ A minimalist, self-hosted calendar built for **time blocking**, in the spirit of
 - **Full Vim navigation:** fully operable from the keyboard.
 - **Advanced search:** a full-screen page with every matching occurrence, past ones greyed out, filtered by period, calendar or exact title. An event's "Same title" button opens it on all the events of that name.
 - **Quick add:** one line, in English or French: `Sport demain 18h-19h30 @Gym`, `Standup every weekday 9:30`, `Holidays 24 dec`.
-- **Rosé Pine palette:** Moon (dark) and Dawn (light) themes, following the system setting.
+- **Rosé Pine palette:** main (dark) and Dawn (light) themes, following the system setting; shared with the other apps through [bhr-tools/kit](https://github.com/bhr-tools/kit).
 - **Zero bloat:** no AI, no invitations, no scheduling links, no notifications.
 - **One binary:** a single Go binary with embedded SQLite and web app, packaged with Nix Flakes (multi-instance NixOS module).
 
