@@ -16,6 +16,7 @@ import { initKeys } from './keys.js';
 import { createLock } from '/kit/js/lock.js';
 import { createUndo } from '/kit/js/undo.js';
 import { openHelp } from '/kit/js/help.js';
+import { tabBar } from '/kit/js/tabbar.js';
 import { parseQuickAdd } from './quickadd.js';
 
 // Same order as the server: consecutive colors differ in hue.
@@ -246,6 +247,7 @@ class App {
     $('view-title').replaceChildren(...[title].flat());
     document.title = view === 'day' ? `${dayLabel(anchor)} · Calendar` : `${MONTHS[d.getMonth()]} ${d.getFullYear()} · Calendar`;
     for (const b of $('view-switch').querySelectorAll('button')) b.classList.toggle('active', b.dataset.view === view);
+    this.renderTabs();
 
     const previous = this.viewEl;
     const scroll = previous?.body?.scrollTop;
@@ -641,7 +643,15 @@ class App {
         submit();
       }
     });
-    const modal = openModal({ className: 'quick-add', body: [input, chips] });
+    // On a phone, Cancel and Add at the bottom (hidden on a desktop: Enter, Escape).
+    const modal = openModal({
+      className: 'quick-add',
+      body: [input, chips],
+      footer: [
+        h('button', { type: 'button', class: 'button', onclick: () => modal.close() }, 'Cancel'),
+        h('button', { type: 'button', class: 'button primary', onclick: submit }, 'Add event'),
+      ],
+    });
   }
 
   openSearch() {
@@ -980,30 +990,117 @@ class App {
   // Static chrome (header, sidebar, status bar)
   // -------------------------------------------------------------------------
 
-  openSidebar() {
-    $('sidebar').classList.add('open');
-    $('sidebar-backdrop').classList.add('open');
-    document.body.classList.add('sidebar-open');
+  // Phones: a tab bar (Days, Week, Month, Calendars) instead of the drawer
+  // and the view switch; the sidebar is the Calendars page. A swipe across
+  // the view moves by one period.
+
+  selectTab(id) {
+    if (id === 'calendars') {
+      document.body.classList.add('show-calendars');
+      this.renderTabs();
+      return;
+    }
+    const was = document.body.classList.contains('show-calendars');
+    document.body.classList.remove('show-calendars');
+    if (id !== this.state.view) this.setView(id);
+    else if (was) this.renderTabs();
+    else this.goToday();
   }
 
-  closeSidebar() {
-    $('sidebar').classList.remove('open');
-    $('sidebar-backdrop').classList.remove('open');
-    document.body.classList.remove('sidebar-open');
+  renderTabs() {
+    this.tabs?.setActive(document.body.classList.contains('show-calendars') ? 'calendars' : this.state.view);
+  }
+
+  /** The + adds a calendar on the Calendars page, an event elsewhere. */
+  fabMenu() {
+    if (!document.body.classList.contains('show-calendars')) return this.openQuickAdd();
+    openMenu($('fab'), [
+      { label: 'New calendar', icon: 'calendar', run: () => this.addCalendar(false) },
+      { label: 'Subscribe to a feed (.ics)', icon: 'link', run: () => this.addCalendar(true) },
+    ], { title: 'Add' });
+  }
+
+  /** Follows a horizontal swipe across the view, then moves by one period. */
+  bindPeriodSwipe() {
+    const view = $('view');
+    let start = null;
+    const slide = (x, animate) => {
+      view.style.transition = animate ? 'transform 0.18s ease-out, opacity 0.18s' : 'none';
+      view.style.transform = x ? `translateX(${x}px)` : '';
+      view.style.opacity = x ? String(1 - Math.min(0.5, Math.abs(x) / view.clientWidth)) : '';
+    };
+    view.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      // Not from the left edge (the back swipe of pages), not with two fingers.
+      start = !isMobile() || e.touches.length !== 1 || t.clientX < 28 ? null : { x: t.clientX, y: t.clientY, dx: 0, horizontal: null };
+    }, { passive: true });
+    view.addEventListener('touchmove', (e) => {
+      if (!start) return;
+      // A long press drags an event (kit pointer): no paging then.
+      if (document.body.classList.contains('is-dragging')) {
+        start = null;
+        slide(0, true);
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      if (start.horizontal === null) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        start.horizontal = Math.abs(dx) > Math.abs(dy) * 1.5;
+      }
+      if (!start.horizontal) {
+        start = null;
+        return;
+      }
+      start.dx = dx;
+      slide(dx, false);
+    }, { passive: true });
+    const end = () => {
+      if (!start?.horizontal) {
+        start = null;
+        return;
+      }
+      const { dx } = start;
+      start = null;
+      if (Math.abs(dx) < Math.min(80, view.clientWidth * 0.2)) {
+        slide(0, true);
+        return;
+      }
+      const direction = dx < 0 ? 1 : -1;
+      slide(-direction * view.clientWidth * 0.4, true);
+      setTimeout(() => {
+        this.shift(direction);
+        slide(direction * view.clientWidth * 0.25, false);
+        requestAnimationFrame(() => slide(0, true));
+      }, 120);
+    };
+    view.addEventListener('touchend', end);
+    view.addEventListener('touchcancel', () => {
+      start = null;
+      slide(0, true);
+    });
   }
 
   bindChrome() {
     const setIcon = (id, name) => $(id).prepend(icon(name));
     setIcon('settings-menu', 'more');
     setIcon('add-calendar', 'plus');
-    setIcon('menu-toggle', 'menu');
+    setIcon('search-button', 'search');
     setIcon('prev-button', 'chevronLeft');
     setIcon('next-button', 'chevronRight');
     setIcon('fab', 'plus');
     $('connect-button').append(icon('phone'), h('span', null, 'Connect a calendar app'));
 
-    $('menu-toggle').addEventListener('click', () => this.openSidebar());
-    $('sidebar-backdrop').addEventListener('click', () => this.closeSidebar());
+    $('search-button').addEventListener('click', () => this.openSearch());
+    this.tabs = tabBar($('tabbar'), [
+      { id: 'day', label: 'Days', icon: 'days' },
+      { id: 'week', label: 'Week', icon: 'week' },
+      { id: 'month', label: 'Month', icon: 'calendar' },
+      { id: 'calendars', label: 'Calendars', icon: 'calendars' },
+    ], { onSelect: (id) => this.selectTab(id) });
+    this.renderTabs();
+    this.bindPeriodSwipe();
     $('prev-button').addEventListener('click', () => this.shift(-1));
     $('next-button').addEventListener('click', () => this.shift(1));
     $('today-button').addEventListener('click', () => this.goToday());
@@ -1022,7 +1119,7 @@ class App {
     lock.append(icon('lock'));
     lock.addEventListener('click', () => this.lockScreen.menu(lock));
     $('connect-button').addEventListener('click', () => this.openConnect());
-    $('fab').addEventListener('click', () => this.openQuickAdd());
+    $('fab').addEventListener('click', () => this.fabMenu());
     $('status-help').addEventListener('click', () => this.openHelp());
   }
 }

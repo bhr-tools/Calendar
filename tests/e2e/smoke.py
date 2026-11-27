@@ -30,6 +30,10 @@ def shot(page, name):
     page.screenshot(path=f"{OUT}/{name}.png")
 
 
+def rect(locator):
+    return locator.evaluate("e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }")
+
+
 def column(page, day_index):
     return page.locator(".day-col").nth(day_index)
 
@@ -342,12 +346,39 @@ def phone(browser):
     expect(page.locator(".search-row.past")).to_have_count(1)
     shot(page, "10b-phone-search")
     page.locator(".search-header").get_by_title("Close (Esc)").click()
+    # Quick add fills the screen; Cancel and Add event at the bottom.
     page.locator("#fab").click()
     expect(page.locator(".quick-input")).to_be_visible()
+    add = rect(page.get_by_role("button", name="Add event"))
+    assert add["y"] > 700, f"Add event not at the bottom: {add}"
     shot(page, "11-phone-quick-add")
-    page.keyboard.press("Escape")
-    page.locator("#menu-toggle").click()
+    page.get_by_role("button", name="Cancel").click()
+    expect(page.locator(".quick-input")).to_have_count(0)
+
+    # Tabs: Days, Week, Month, Calendars.
+    page.locator(".tab[data-tab=week]").click()
+    expect(page.locator(".day-col")).to_have_count(7)
+    page.locator(".tab[data-tab=day]").click()
+    expect(page.locator(".day-col")).to_have_count(3)
+    # A swipe across the view moves by one period (real touches).
+    title = page.locator("#view-title").inner_text()
+    cdp = ctx.new_cdp_session(page)
+    touch = lambda kind, x=None: cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [] if x is None else [{"x": x, "y": 500}]})
+    touch("touchStart", 320)
+    for x in range(300, 100, -20):
+        touch("touchMove", x)
+        page.wait_for_timeout(16)
+    touch("touchEnd")
+    expect(page.locator("#view-title")).not_to_have_text(title)
+    page.locator("#today-button").click()
+    expect(page.locator("#view-title")).to_have_text(title)
+    page.locator(".tab[data-tab=calendars]").click()
+    expect(page.locator(".calendar-row", has_text="Personal")).to_be_visible()
+    expect(page.locator(".grid")).to_be_hidden()
     shot(page, "12-phone-sidebar")
+    page.locator("#fab").click()
+    expect(page.locator(".menu-item", has_text="New calendar")).to_be_visible()
+    page.keyboard.press("Escape")
     ctx.close()
 
 
