@@ -354,34 +354,37 @@ class App {
   }
 
   /**
-   * Asks whether an edit of a recurring event applies to one occurrence or
-   * all; a deletion can also take an occurrence and the ones after it.
+   * Asks which occurrences of a recurring event an edit or a deletion
+   * concerns: this one, this one and the following ones, or all. occurrence:
+   * false leaves out "This event" (a new rule or another calendar).
    */
-  chooseScope(verb = 'Change', { following = false } = {}) {
+  chooseScope(verb = 'Change', { occurrence = true } = {}) {
     return new Promise((resolve) => {
       let answer = null;
       const pick = (scope) => { answer = scope; modal.close(); };
-      const thisButton = h('button', { type: 'button', class: 'button primary', onclick: () => pick('this') }, 'This event');
+      const fallback = occurrence ? 'this' : 'following';
+      const thisButton = occurrence ? h('button', { type: 'button', class: 'button primary', onclick: () => pick('this') }, 'This event') : null;
+      const followingButton = h('button', { type: 'button', class: occurrence ? 'button' : 'button primary', onclick: () => pick('following') }, 'This and following');
       const modal = openModal({
         title: `${verb} a recurring event`,
-        className: 'dialog',
-        body: h('p', { class: 'dialog-message' }, following
+        className: 'dialog scope-choice',
+        body: h('p', { class: 'dialog-message' }, occurrence
           ? 'This event only, this one and the following ones, or every event of the series?'
-          : 'Apply to this event only, or to every event of the series?'),
+          : 'This event and the following ones, or every event of the series?'),
         footer: [
           h('button', { type: 'button', class: 'button', onclick: () => modal.close() }, 'Cancel'),
           h('button', { type: 'button', class: 'button', onclick: () => pick('all') }, 'All events'),
-          following ? h('button', { type: 'button', class: 'button', onclick: () => pick('following') }, 'This and following') : null,
+          followingButton,
           thisButton,
         ],
         onClose: () => resolve(answer),
       });
       modal.el.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') { ev.preventDefault(); pick('this'); }
+        if (ev.key === 'Enter') { ev.preventDefault(); pick(fallback); }
         if (ev.key === 'a') { ev.preventDefault(); pick('all'); }
-        if (following && ev.key === 'f') { ev.preventDefault(); pick('following'); }
+        if (ev.key === 'f') { ev.preventDefault(); pick('following'); }
       });
-      requestAnimationFrame(() => thisButton.focus());
+      requestAnimationFrame(() => (thisButton || followingButton).focus());
     });
   }
 
@@ -428,12 +431,10 @@ class App {
   async saveEvent(e, fields) {
     let scope = 'all';
     if (e.recurring) {
-      // A new rule or another calendar concerns the whole series.
-      if (fields.rruleChanged || fields.calendar_id !== e.calendar_id) scope = 'all';
-      else {
-        scope = await this.chooseScope();
-        if (!scope) return false;
-      }
+      // A new rule or another calendar is for a series: from here or all.
+      const occurrence = !fields.rruleChanged && fields.calendar_id === e.calendar_id;
+      scope = await this.chooseScope('Change', { occurrence });
+      if (!scope) return false;
     }
     const body = { ...this.payload(fields), scope, recurrence_id: e.recurrence_id || '' };
     if (fields.rruleChanged) body.rrule = fields.rrule;
@@ -477,7 +478,7 @@ class App {
     if (e.read_only) return false;
     let scope = 'all';
     if (e.recurring) {
-      scope = await this.chooseScope('Delete', { following: true });
+      scope = await this.chooseScope('Delete');
       if (!scope) return false;
     }
     const ok = await this.run(async () => {

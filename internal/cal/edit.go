@@ -430,3 +430,107 @@ func DeleteFollowing(c *ical.Calendar, recurrenceID time.Time, loc *time.Locatio
 	touch(master)
 	return true, nil
 }
+
+// SplitFollowing returns the part of a recurring event from one of its
+// occurrences on, as a new series under uid: it starts at that occurrence,
+// keeps the rule (a COUNT shrinks by the occurrences left behind) and takes
+// the overrides, added and removed dates from there. c is left as it is:
+// DeleteFollowing then ends it before the occurrence. nil means the cut
+// falls on the first occurrence, so the whole series is concerned.
+func SplitFollowing(c *ical.Calendar, recurrenceID time.Time, uid string, loc *time.Location) (*ical.Calendar, error) {
+	data, err := Encode(c)
+	if err != nil {
+		return nil, err
+	}
+	tail, err := Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	master, _ := split(tail)
+	if master == nil {
+		return nil, errors.New("this invitation only holds some occurrences: edit them one by one")
+	}
+	ms, err := spanOf(master, loc)
+	if err != nil {
+		return nil, err
+	}
+	if !recurrenceID.After(ms.start) {
+		return nil, nil
+	}
+
+	var kept []*ical.Component
+	for _, child := range tail.Children {
+		if child.Name == ical.CompEvent {
+			if child.Props.Get(ical.PropRecurrenceID) != nil {
+				if id, err := recurrenceIDOf(child, loc); err != nil || id.Before(recurrenceID) {
+					continue
+				}
+			}
+			child.Props.SetText(ical.PropUID, uid)
+		}
+		kept = append(kept, child)
+	}
+	tail.Children = kept
+
+	if p := master.Props.Get(ical.PropRecurrenceRule); p != nil {
+		var parts []string
+		for _, part := range strings.Split(p.Value, ";") {
+			key, value, _ := strings.Cut(part, "=")
+			if strings.ToUpper(key) == "COUNT" {
+				count, _ := strconv.Atoi(value)
+				opt, err := rrule.StrToROptionInLocation(p.Value, ms.loc)
+				if err != nil {
+					return nil, fmt.Errorf("invalid RRULE %q: %w", p.Value, err)
+				}
+				opt.Dtstart = ms.start.In(ms.loc)
+				rule, err := rrule.NewRRule(*opt)
+				if err != nil {
+					return nil, err
+				}
+				left := count - len(rule.Between(ms.start, recurrenceID, false)) - 1 // the first one too
+				part = "COUNT=" + strconv.Itoa(max(1, left))
+			}
+			parts = append(parts, part)
+		}
+		p.Value = strings.Join(parts, ";")
+		master.Props.Set(p)
+	}
+
+	// Dates before the cut belong to the earlier series; an RDATE there would
+	// add an occurrence before the new start.
+	zone := loc
+	if !ms.allDay && master.Props.Get(ical.PropDateTimeStart).Params.Get(ical.PropTimezoneID) != "" {
+		zone = ms.loc
+	}
+	setSpan(master, Fields{AllDay: ms.allDay, Start: recurrenceID, End: ms.addLength(recurrenceID)}, zone)
+	ref := master.Props.Get(ical.PropDateTimeStart)
+	for _, e := range tail.Children {
+		if e.Name == ical.CompEvent && e.Props.Get(ical.PropRecurrenceID) != nil {
+			e.Props.Set(formatLike(ical.PropRecurrenceID, ref, mustRecurrenceID(e, loc), zone))
+		}
+	}
+	for _, name := range []string{ical.PropRecurrenceDates, ical.PropExceptionDates} {
+		var keep []ical.Prop
+		for _, p := range master.Props.Values(name) {
+			list, _, err := times(&p, ms.loc)
+			if err != nil {
+				keep = append(keep, p) // RDATE;VALUE=PERIOD: left as it is
+				continue
+			}
+			for _, t := range list {
+				if !t.Before(recurrenceID) {
+					keep = append(keep, *formatLike(name, ref, t, zone))
+				}
+			}
+		}
+		master.Props.Del(name)
+		for i := range keep {
+			master.Props.Add(&keep[i])
+		}
+	}
+
+	master.Props.Del(ical.PropSequence)
+	master.Props.SetDateTime(ical.PropCreated, time.Now().UTC())
+	touch(master)
+	return tail, nil
+}

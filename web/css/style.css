@@ -84,7 +84,7 @@ select.input { cursor: pointer; }
   height: 56px;
   padding: 0 4px 0 8px;
 }
-.brand { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+.brand { margin-right: auto; font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
 .sidebar-section {
   display: flex;
   align-items: center;
@@ -787,6 +787,9 @@ select.input { cursor: pointer; }
   .modal.editor .modal-footer .button.primary { flex: 1.6; }
   .modal.editor .modal-footer .spacer { display: none; }
   .modal.editor .modal-footer .button.ghost { flex: 0 0 44px; justify-content: center; padding: 0; }
+  /* Up to four answers: stacked like an action sheet, Cancel nearest the thumb. */
+  .modal.scope-choice .modal-footer { flex-direction: column-reverse; }
+  .modal.scope-choice .modal-footer .button { flex: none; height: 48px; justify-content: center; border-radius: var(--r-xl); font-size: var(--fs-lg); }
   /* A pushed page without a header: the title field clears the status bar. */
   .modal.editor .modal-body { padding-top: calc(16px + env(safe-area-inset-top)); }
   .search-filters { gap: 8px; }

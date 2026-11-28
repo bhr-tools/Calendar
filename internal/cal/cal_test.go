@@ -256,3 +256,34 @@ END:VCALENDAR`)
 		t.Errorf("got %v - %v", list[0].Start, list[0].End)
 	}
 }
+
+func TestSplitFollowing(t *testing.T) {
+	c, _ := Parse(mustParse(t, weekly))
+	// From the 2nd (an exception): the moved occurrence of the 9th follows.
+	tail, err := SplitFollowing(c, at("2026-11-02 14:00"), "weekly-2", paris)
+	if err != nil || tail == nil {
+		t.Fatalf("tail = %v, err = %v", tail, err)
+	}
+	if len(c.Children) != 2 {
+		t.Fatal("the original changed")
+	}
+	list, _ := Expand(tail, paris, at("2026-10-01 00:00"), at("2026-11-20 00:00"))
+	var days []int
+	for _, o := range list {
+		days = append(days, o.Start.Day())
+	}
+	if len(days) != 2 || days[0] != 10 || days[1] != 16 {
+		t.Fatalf("tail days %v, want the moved 10th and the 16th", days)
+	}
+	for _, e := range tail.Children {
+		if e.Name == "VEVENT" && e.Props.Get("UID").Value != "weekly-2" {
+			t.Error("an event kept the old UID")
+		}
+	}
+	if _, err := Encode(tail); err != nil {
+		t.Fatal(err)
+	}
+	if tail, err := SplitFollowing(c, at("2026-10-19 14:00"), "x", paris); err != nil || tail != nil {
+		t.Fatalf("from the first: tail = %v, err = %v", tail, err)
+	}
+}

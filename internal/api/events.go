@@ -218,16 +218,13 @@ func (a *API) updateEvent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	scope := scopeOf(req.Scope)
-	if scope == events.ScopeFollowing {
-		// Only a deletion cuts a series; an edit applies to all of it.
-		scope = events.ScopeAll
-	}
 	o, err := a.events.Update(r.PathValue("calendar"), r.PathValue("name"), recurrenceID, scope, f, req.CalendarID, loc)
 	if err != nil {
 		fail(w, r, err)
 		return
 	}
-	if scope == events.ScopeAll {
+	if scope != events.ScopeThis {
+		// The series (or the new one split from it) from its start.
 		recurrenceID = time.Time{}
 	}
 	e, err := a.occurrenceOf(o, recurrenceID)

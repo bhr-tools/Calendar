@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"github.com/bhr-tools/kit/auth"
 
 	"bytes"
@@ -254,4 +255,46 @@ func noAuth(t *testing.T, store *db.Store) *auth.Auth {
 		t.Fatal(err)
 	}
 	return a
+}
+
+func TestRecurringEditFollowing(t *testing.T) {
+	srv, calID := setup(t)
+	rule := "FREQ=DAILY;COUNT=5"
+	var created eventJSON
+	call(t, srv, "POST", "/api/events", map[string]any{
+		"calendar_id": calID, "title": "Deep work", "start": "2026-10-26T09:00:00+01:00", "end": "2026-10-26T11:00:00+01:00",
+		"rrule": rule, "tz": "Europe/Paris",
+	}, &created)
+	// Wednesday's occurrence only, then Thursday on: an hour later, renamed.
+	wed := list(t, srv)[2]
+	call(t, srv, "PATCH", "/api/events/"+calID+"/"+wed.Name, map[string]any{
+		"title": "Deep work (lab)", "start": wed.Start, "end": wed.End, "scope": "this", "recurrence_id": wed.RecurrenceID, "tz": "Europe/Paris",
+	}, nil)
+	thu := list(t, srv)[3]
+	var split eventJSON
+	status := call(t, srv, "PATCH", "/api/events/"+calID+"/"+thu.Name, map[string]any{
+		"title": "Focus", "start": "2026-10-29T10:00:00+01:00", "end": "2026-10-29T12:00:00+01:00",
+		"scope": "following", "recurrence_id": thu.RecurrenceID, "tz": "Europe/Paris",
+	}, &split)
+	if status != 200 || split.Name == thu.Name || split.Start != "2026-10-29T10:00:00+01:00" || split.RRule != "FREQ=DAILY;COUNT=2" {
+		t.Fatalf("following: %d %+v", status, split)
+	}
+	var summary []string
+	for _, e := range list(t, srv) {
+		summary = append(summary, e.Start[5:16]+" "+e.Title)
+	}
+	want := "[10-26T09:00 Deep work 10-27T09:00 Deep work 10-28T09:00 Deep work (lab) 10-29T10:00 Focus 10-30T10:00 Focus]"
+	if got := fmt.Sprint(summary); got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+
+	// From the first occurrence it is the whole series: no split.
+	first := list(t, srv)[0]
+	var same eventJSON
+	call(t, srv, "PATCH", "/api/events/"+calID+"/"+first.Name, map[string]any{
+		"title": "Morning", "start": first.Start, "end": first.End, "scope": "following", "recurrence_id": first.RecurrenceID, "tz": "Europe/Paris",
+	}, &same)
+	if same.Name != first.Name || len(list(t, srv)) != 5 {
+		t.Fatalf("from the first: %+v", same)
+	}
 }

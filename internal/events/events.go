@@ -134,7 +134,9 @@ type Scope string
 const (
 	ScopeAll  Scope = "all"
 	ScopeThis Scope = "this"
-	// ScopeFollowing is an occurrence and the ones after it (deletion only).
+	// ScopeFollowing is an occurrence and the ones after it. An edit splits
+	// the series there: the earlier occurrences keep the object, the edited
+	// ones become a new event.
 	ScopeFollowing Scope = "following"
 )
 
@@ -145,6 +147,13 @@ func (s *Service) Update(calendarID, name string, recurrenceID time.Time, scope 
 	o, c, err := s.load(calendarID, name)
 	if err != nil {
 		return nil, err
+	}
+	if scope == ScopeFollowing && !recurrenceID.IsZero() {
+		split, err := s.updateFollowing(o, c, recurrenceID, f, targetCalendar, loc)
+		if split != nil || err != nil {
+			return split, err
+		}
+		// From the first occurrence: the whole series.
 	}
 	if scope == ScopeThis && !recurrenceID.IsZero() {
 		if targetCalendar != "" && targetCalendar != calendarID {
@@ -165,6 +174,48 @@ func (s *Service) Update(calendarID, name string, recurrenceID time.Time, scope 
 		return s.Store.MoveObject(calendarID, name, targetCalendar, "", db.Condition{IfMatch: saved.ETag})
 	}
 	return saved, nil
+}
+
+// updateFollowing splits a series at an occurrence and applies f to the
+// part from there on, a new object in targetCalendar (or the same one). It
+// returns nil, nil when the occurrence is the first one. The new series is
+// written first, so a failure never loses occurrences.
+func (s *Service) updateFollowing(o *db.Object, c *ical.Calendar, recurrenceID time.Time, f cal.Fields, targetCalendar string, loc *time.Location) (*db.Object, error) {
+	uid := uuid.NewString()
+	tail, err := cal.SplitFollowing(c, recurrenceID, uid, loc)
+	if err != nil || tail == nil {
+		return nil, invalidOrNil(err)
+	}
+	if err := cal.UpdateSeries(tail, recurrenceID, f, loc); err != nil {
+		return nil, invalid(err)
+	}
+	data, err := cal.Encode(tail)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	if targetCalendar == "" {
+		targetCalendar = o.CalendarID
+	}
+	created, _, err := s.put(targetCalendar, uid+".ics", data, tail, db.Condition{IfNoneMatch: true})
+	if err != nil {
+		return nil, err
+	}
+	if _, err := cal.DeleteFollowing(c, recurrenceID, loc); err != nil {
+		_ = s.Store.DeleteObject(created.CalendarID, created.Name, db.Condition{})
+		return nil, invalid(err)
+	}
+	if _, err := s.save(o, c); err != nil {
+		_ = s.Store.DeleteObject(created.CalendarID, created.Name, db.Condition{})
+		return nil, err
+	}
+	return created, nil
+}
+
+func invalidOrNil(err error) error {
+	if err == nil {
+		return nil
+	}
+	return invalid(err)
 }
 
 // Delete removes an event, one occurrence of a recurring event, or an

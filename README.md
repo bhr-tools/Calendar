@@ -37,7 +37,7 @@ Press `?` in the app to show the cheatsheet.
 
 With the mouse: drag on empty space to create, drag an event to move it, drag its bottom edge to resize it, Ctrl+drag to copy it. On a phone, press and hold before dragging.
 
-A recurring event asks whether an edit applies to **this event** or **all events**; a deletion can also take **this and the following** events (the series then stops just before it). Keyboard moves (`Shift+J/K/H/L`) only move the selected occurrence.
+A recurring event asks whether an edit or a deletion applies to **this event**, **this and the following** events or **all events**. "This and following" stops the series just before the event; an edit then continues it from there as a new series with the changes. A new repeat rule or another calendar only offers the last two. Keyboard moves (`Shift+J/K/H/L`) only move the selected occurrence.
 
 ## Connecting other apps (CalDAV)
 

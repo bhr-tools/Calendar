@@ -221,6 +221,16 @@ def desktop(browser):
     page.get_by_role("button", name="This event").click()
     expect(column(page, 4).locator(".event", has_text="Standup")).to_contain_text("11:00")
     expect(column(page, 3).locator(".event", has_text="Standup")).to_contain_text("09:00")
+    # Rename from Tuesday on: Monday keeps its name, the moved Friday follows.
+    column(page, 1).locator(".event", has_text="Standup").click()
+    page.locator(".editor-title").fill("Standup v2")
+    page.locator(".modal.editor").get_by_role("button", name="Save").click()
+    expect(page.locator(".modal.dialog")).to_contain_text("following")
+    shot(page, "04a-edit-following")
+    page.get_by_role("button", name="This and following").click()
+    expect(event(page, "Standup v2")).to_have_count(4)
+    expect(column(page, 0).locator(".event", has_text="Standup v2")).to_have_count(0)
+    expect(column(page, 4).locator(".event", has_text="Standup v2")).to_contain_text("11:00")
     # Delete from Wednesday on: Monday and Tuesday stay, the moved Friday goes.
     column(page, 2).locator(".event", has_text="Standup").click()
     page.locator(".modal.editor").get_by_role("button", name="Delete").click()
