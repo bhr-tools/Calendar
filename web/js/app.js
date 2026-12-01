@@ -664,7 +664,9 @@ class App {
     let timer = 0;
     const draw = () => {
       if (!results.length) {
-        list.replaceChildren(h('div', { class: 'picker-empty' }, input.value.trim() ? 'No upcoming event · Tab to search past ones too' : 'Type to search titles, places and notes'));
+        list.replaceChildren(h('div', { class: 'picker-empty' }, input.value.trim()
+          ? ['No upcoming event', h('span', { class: 'key-hint' }, ' · Tab to search past ones too')]
+          : 'Type to search titles, places and notes'));
         return;
       }
       list.replaceChildren(...results.map((e, i) => {

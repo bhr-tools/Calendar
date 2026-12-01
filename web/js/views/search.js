@@ -57,7 +57,7 @@ export function openAdvancedSearch(app, { query = '', exact = false } = {}) {
           drawCalendars();
           draw({ scroll: true });
         },
-      }, h('span', { class: 'calendar-dot' }), cal?.name || 'Calendar');
+      }, h('span', { class: 'calendar-dot' }), h('span', { class: 'search-chip-name' }, cal?.name || 'Calendar'));
     }));
   };
 

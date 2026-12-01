@@ -96,6 +96,8 @@
 }
 .modal-close:hover { background: var(--surface-hover); color: var(--text); }
 .modal-close .close-text { display: none; }
+/* One exit, at the bottom: a footer with Cancel / Done replaces the ×. */
+.modal.footer-closes .modal-close { visibility: hidden; }
 .modal-action { order: 1; height: var(--control-h); padding: 0 12px; border-radius: var(--r-sm); background: var(--accent); color: var(--on-accent); font-size: var(--fs-md); font-weight: 600; }
 .modal-action:disabled { opacity: 0.5; }
 .modal-spacer { display: none; }
@@ -159,7 +161,7 @@
     max-height: min(85dvh, var(--vv-height, 100dvh));
     padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
     border-width: 1px 0 0;
-    border-radius: 18px 18px 0 0;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     animation: kit-sheet-up 0.25s cubic-bezier(0.3, 1, 0.3, 1);
   }
   .sheet .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 0 0 12px 4px; }
@@ -234,7 +236,7 @@
    Suggestions under a field (js/suggest.js)
    ========================================================================== */
 
-.suggest {
+.kit-suggest {
   position: fixed;
   z-index: 1600;
   display: flex;
@@ -250,8 +252,8 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.suggest[hidden] { display: none; }
-.suggest-header {
+.kit-suggest[hidden] { display: none; }
+.kit-suggest-header {
   padding: 6px 10px 4px;
   color: var(--text-muted);
   font-size: var(--fs-xs);
@@ -259,7 +261,7 @@
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
-.suggest-item {
+.kit-suggest-item {
   display: flex;
   align-items: center;
   width: 100%;
@@ -271,11 +273,11 @@
   text-align: left;
   transition: background-color 0.12s, color 0.12s;
 }
-.suggest-item > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.suggest-item:hover, .suggest-item.active { color: var(--accent); background: var(--surface-hover); }
-.suggest-item.current { color: var(--accent); }
-.suggest-item.new { color: var(--text-muted); font-style: italic; }
-.suggest-empty { padding: 10px; color: var(--text-dim); font-size: var(--fs-sm); font-style: italic; text-align: center; }
+.kit-suggest-item > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-suggest-item:hover, .kit-suggest-item.active { color: var(--accent); background: var(--surface-hover); }
+.kit-suggest-item.current { color: var(--accent); }
+.kit-suggest-item.new { color: var(--text-muted); font-style: italic; }
+.kit-suggest-empty { padding: 10px; color: var(--text-dim); font-size: var(--fs-sm); font-style: italic; text-align: center; }
 
 /* ==========================================================================
    Bar of group actions (js/selbar.js)
@@ -324,7 +326,7 @@ body.has-modal .selection-bar { display: none; }
     right: 12px;
     bottom: calc(var(--tabbar-h, 0px) + 12px + env(safe-area-inset-bottom));
     max-width: none;
-    border-radius: 16px;
+    border-radius: var(--r-sheet);
     transform: none;
   }
   @keyframes selection-in { from { opacity: 0; transform: translateY(12px); } }
@@ -357,7 +359,7 @@ body.has-modal .selection-bar { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   color: var(--text);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
@@ -374,8 +376,8 @@ body.has-modal .selection-bar { display: none; }
 .time-field > .time-input { width: 5.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .time-field > .time-input.invalid { border-color: var(--danger); }
 .time-list {
-  position: absolute; top: calc(100% + 4px); left: 0; z-index: 20;
-  min-width: 100%; max-height: 220px; padding: 4px; overflow-y: auto;
+  position: fixed; z-index: 1700;
+  max-height: 220px; padding: 4px; overflow-y: auto;
   border: 1px solid var(--border); border-radius: var(--r);
   background: var(--surface); box-shadow: var(--shadow);
 }

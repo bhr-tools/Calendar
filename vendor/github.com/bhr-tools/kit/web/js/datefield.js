@@ -28,18 +28,32 @@ export function dayText(day, today = iso(new Date())) {
   return day.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${day.slice(0, 4)}`;
 }
 
+const WEEKDAYS_FR = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+
 /**
  * Reads a typed day: ISO, d/m or d/m/y (also with - or .), "today",
- * "tomorrow", "+N" days, or what dayText writes. A day without a year is the
- * next one to come. Returns an ISO day, or null when it is not a day.
+ * "tomorrow", "+N" days, a weekday ("fri", "vendredi"), or what dayText
+ * writes. A day without a year, or a weekday, is the next one to come — or,
+ * with `past`, the last one gone (for fields about the past: searches, logs).
+ * Returns an ISO day, or null when it is not a day.
  */
-export function parseDay(text, today = iso(new Date())) {
+export function parseDay(text, today = iso(new Date()), { past = false } = {}) {
   const t = text.trim().toLowerCase();
   if (!t) return null;
   const base = fromIso(today);
   const add = (n) => { const d = new Date(base); d.setDate(d.getDate() + n); return iso(d); };
   if (t === 'today' || t === "aujourd'hui") return today;
   if (t === 'tomorrow' || t === 'demain') return add(1);
+  if (t === 'yesterday' || t === 'hier') return add(-1);
+  const w = t.replace(/\.$/, '');
+  if (/^[a-z]{3,}$/.test(w)) {
+    let k = WEEKDAYS.findIndex((name, i) => w.slice(0, 3) === name.toLowerCase() && ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][i].startsWith(w));
+    if (k < 0) k = WEEKDAYS_FR.findIndex((name, i) => w.slice(0, 3) === name && ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][i].startsWith(w));
+    if (k >= 0) {
+      const ahead = (k - base.getDay() + 7) % 7 || 7;
+      return past ? add(ahead - 7) : add(ahead);
+    }
+  }
   let m = t.match(/^\+(\d{1,3})$/);
   if (m) return add(Number(m[1]));
   m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -60,17 +74,20 @@ export function parseDay(text, today = iso(new Date())) {
   }
   if (year === null) {
     year = base.getFullYear();
-    if (iso(new Date(year, month - 1, day)) < today) year++;
+    const candidate = iso(new Date(year, month - 1, day));
+    if (!past && candidate < today) year++;
+    if (past && candidate > today) year--;
   }
   return valid(year, month, day) ? iso(new Date(year, month - 1, day)) : null;
 }
 
 /**
- * dateField({ value, onChange, optional, placeholder, label }) → { el, input,
- * value }. Typing is read on Enter or when the field is left; ↑ / ↓ move by a
- * day. `optional` lets the field be emptied ("Clear" in the calendar).
+ * dateField({ value, onChange, optional, past, placeholder, label, disabled })
+ * → { el, input, value }. Typing is read on Enter or when the field is left;
+ * ↑ / ↓ move by a day. `optional` lets the field be emptied ("Clear" in the
+ * calendar); `past` reads a day typed without its year as the last one gone.
  */
-export function dateField({ value = '', onChange, optional = true, placeholder = 'No date', label = 'Day', disabled = false } = {}) {
+export function dateField({ value = '', onChange, optional = true, past = false, placeholder = 'No date', label = 'Day', disabled = false } = {}) {
   let day = value || '';
   const input = h('input', { class: 'input date-input', value: dayText(day), placeholder, disabled, autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': label } });
   const set = (next, notify = true) => {
@@ -81,8 +98,11 @@ export function dateField({ value = '', onChange, optional = true, placeholder =
     if (changed && notify) onChange?.(day);
   };
   const commit = () => {
+    // The text shown is not read again: "Thu 22 Oct" (this year, no year
+    // written) would become next year's.
+    if (input.value === dayText(day)) return;
     if (!input.value.trim()) return optional ? set('') : set(day);
-    const parsed = parseDay(input.value);
+    const parsed = parseDay(input.value, iso(new Date()), { past });
     if (parsed) set(parsed);
     else input.classList.add('invalid');
   };
@@ -136,7 +156,7 @@ export function monthCalendar(selected, onPick, optional = true) {
       const day = iso(d);
       cells.push(h('button', {
         type: 'button',
-        class: ['cal-day', d.getMonth() !== month && 'outside', day === today && 'today', day === selected && 'selected'],
+        class: ['cal-day', d.getMonth() !== month && 'outside', day === today && d.getMonth() === month && 'today', day === selected && 'selected'],
         attrs: { 'aria-label': dayText(day, today), 'aria-pressed': String(day === selected) },
         onclick: () => onPick(day),
       }, String(d.getDate())));
@@ -197,8 +217,11 @@ export function parseTime(text) {
  * through them, Enter or a click picks one, typing works too. With `after`, a
  * function returning a start in minutes, the list starts there and shows
  * durations ("10:00 · 1h45"): picks past midnight are returned as ≥ 1440.
+ * onInput(text) follows the text while it is typed or walked with ↑ / ↓.
+ * The list is placed against the viewport (below, or above when there is
+ * more room), so a dialog or a popover never cuts it.
  */
-export function timeField({ value = null, onChange, optional = false, after = null, placeholder = 'No time', label = 'Time', disabled = false } = {}) {
+export function timeField({ value = null, onChange, onInput, optional = false, after = null, placeholder = 'No time', label = 'Time', disabled = false } = {}) {
   let minutes = value ?? (optional ? null : 9 * 60);
   const input = h('input', {
     class: 'input time-input', value: clockText(minutes), placeholder: optional ? placeholder : '', disabled,
@@ -239,6 +262,9 @@ export function timeField({ value = null, onChange, optional = false, after = nu
     }));
     list.replaceChildren(...items.map((i) => i.el));
     list.hidden = false;
+    place();
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     // Start on the current value, or the nearest quarter after it (9:00 when empty).
     const now = minutes ?? 9 * 60;
     let i = items.findIndex((o) => o.minutes >= now);
@@ -246,7 +272,33 @@ export function timeField({ value = null, onChange, optional = false, after = nu
     highlight(i < 0 ? 0 : i, false);
     list.scrollTop = Math.max(0, items[active].el.offsetTop - 2 * items[active].el.offsetHeight);
   };
-  const close = () => { list.hidden = true; active = -1; };
+  const place = () => {
+    const r = input.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    list.style.minWidth = `${r.width}px`;
+    list.style.maxHeight = '';
+    const below = vh - r.bottom - 12;
+    const above = r.top - 12;
+    const up = list.offsetHeight > below && above > below;
+    list.style.maxHeight = `${Math.min(220, Math.max(up ? above : below, 96))}px`;
+    list.style.top = `${up ? r.top - 4 - list.offsetHeight : r.bottom + 4}px`;
+    list.style.left = `${Math.max(8, Math.min(r.left, vw - list.offsetWidth - 8))}px`;
+  };
+  // The list stays against the field: it follows it when something scrolls
+  // (focusing the field may scroll its dialog), and closes once it is gone.
+  const onScroll = (e) => {
+    if (e.target === list) return;
+    const r = input.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > (window.visualViewport?.height ?? window.innerHeight)) close();
+    else place();
+  };
+  const close = () => {
+    list.hidden = true;
+    active = -1;
+    window.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', close);
+  };
   const pick = (i) => { const m = items[i].minutes; close(); set(m); };
   const commit = () => {
     if (!input.value.trim()) return optional ? set(null) : set(minutes);
@@ -259,7 +311,7 @@ export function timeField({ value = null, onChange, optional = false, after = nu
   input.addEventListener('focus', () => { input.select(); open(); });
   input.addEventListener('click', open);
   input.addEventListener('blur', () => { close(); commit(); });
-  input.addEventListener('input', close);
+  input.addEventListener('input', () => { close(); onInput?.(input.value); });
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       ev.preventDefault();
@@ -267,6 +319,7 @@ export function timeField({ value = null, onChange, optional = false, after = nu
       else highlight(active + (ev.key === 'ArrowDown' ? 1 : -1));
       input.value = items[active].label;
       input.select();
+      onInput?.(input.value);
     } else if (ev.key === 'Enter') {
       ev.preventDefault();
       if (!list.hidden && items[active]?.label === input.value) pick(active);

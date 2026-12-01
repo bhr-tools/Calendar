@@ -86,7 +86,13 @@ const AZERTY = ['à', '&', 'é', '"', "'", '(', '-', 'è', '_', 'ç'];
  */
 export function displayKey(key) {
   if (key.startsWith('C-') && key.length > 2) return `Ctrl+${key.slice(2)}`;
-  if (/^\d(–\d)?$/.test(key)) return key.replace(/\d/g, (d) => AZERTY[d]);
+  if (/^\d$/.test(key)) return AZERTY[key];
+  // A range is written out: '1–6' → '& é " ' ( -' ('&–-' would not read).
+  const range = key.match(/^(\d)–(\d)$/);
+  if (range) {
+    const [from, to] = [+range[1], +range[2] || 10];
+    return Array.from({ length: to - from + 1 }, (_, i) => AZERTY[(from + i) % 10]).join(' ');
+  }
   return NAMES[key] ?? key;
 }
 

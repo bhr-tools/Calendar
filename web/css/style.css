@@ -537,7 +537,7 @@ select.input { cursor: pointer; }
   padding: 10px var(--inset);
   border-bottom: 1px solid var(--border);
 }
-.search-calendars { display: flex; flex-wrap: wrap; gap: 6px; }
+.search-calendars { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
 .search-chip {
   display: inline-flex;
   align-items: center;
@@ -548,11 +548,14 @@ select.input { cursor: pointer; }
   border-radius: 14px;
   color: var(--text-muted);
   font-size: 0.78rem;
+  max-width: 100%;
+  min-width: 0;
 }
-.search-chip .calendar-dot { width: 9px; height: 9px; }
+.search-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-chip .calendar-dot { flex-shrink: 0; width: 9px; height: 9px; }
 .search-chip.off { color: var(--text-dim); text-decoration: line-through; }
 .search-chip.off .calendar-dot { background: transparent; }
-.search-results { flex: 1; min-height: 0; padding: 4px var(--inset) calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.search-results { flex: 1; min-height: 0; scrollbar-gutter: stable; padding: 4px var(--inset) calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; }
 .search-month {
   position: sticky;
   top: 0;
@@ -615,7 +618,7 @@ select.input { cursor: pointer; }
 .copy-field .input { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8rem; }
 
 /* ==========================================================================
-   Status bar, FAB, toast
+   Status bar
    ========================================================================== */
 
 .statusbar {
@@ -639,10 +642,6 @@ select.input { cursor: pointer; }
 .status-mode.copy { background: var(--rp-iris); color: var(--on-accent); }
 .status-position { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .status-help { color: inherit; font-size: inherit; }
-
-.fab { display: none; }
-
-.fab { display: none; }
 
 /* ==========================================================================
    Phones
@@ -713,24 +712,6 @@ select.input { cursor: pointer; }
   .month-cell .week-number { display: none; }
 
   .statusbar { display: none; }
-  .fab {
-    position: fixed;
-    right: 20px;
-    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: var(--shadow);
-  }
-  .fab .icon svg { width: 24px; height: 24px; stroke-width: 2.5; }
-  .fab:active { transform: scale(0.94); }
-  body.has-modal .fab { display: none; }
   .sheet .draft-form { width: 100%; }
   .modal.editor .modal-footer .button-label { display: none; }
   .modal.editor .modal-footer { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); }
@@ -744,6 +725,8 @@ select.input { cursor: pointer; }
   /* A pushed page without a header: the title field clears the status bar. */
   .modal.editor .modal-body { padding-top: calc(16px + env(safe-area-inset-top)); }
   .search-filters { gap: 8px; }
+  /* No Tab key on a phone: the footer's label says it all. */
+  .key-hint, .picker-footer kbd { display: none; }
   .search-row { padding: 10px 6px; }
 }
 

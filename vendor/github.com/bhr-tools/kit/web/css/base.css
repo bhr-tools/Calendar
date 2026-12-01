@@ -87,6 +87,7 @@
   --r-lg: 10px;     /* cards */
   --r-xl: 12px;     /* dialogs, grouped lists on phones */
   --r-full: 999px;  /* pills, round checkboxes */
+  --r-sheet: 18px;  /* phone sheets and the selection bar */
 
   /* Type. */
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -111,7 +112,7 @@
     --control-h: 40px;
     --row-h: 48px;
     --gutter: 16px;
-    --tabbar-h: 54px;
+    --tabbar-h: 54px;   /* an app whose tab bar is taller sets its own: toasts, the selection bar and the + sit above it */
     --sep: color-mix(in srgb, var(--text-dim) 30%, transparent); /* hairlines of grouped lists */
     --fill: color-mix(in srgb, var(--text-muted) 14%, transparent); /* pill buttons */
     --bar: color-mix(in srgb, var(--surface) 78%, transparent);   /* translucent tab bar */

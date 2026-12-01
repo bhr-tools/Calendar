@@ -2,7 +2,7 @@
 // that match (the prefix ones first), so that a value is reused instead of
 // typed again under a variant (Focus's projects, the CV's types). The field
 // stays free: a new value is kept as typed. Arrows move, Enter picks, Escape
-// or a click elsewhere closes. Styles: css/overlay.css (.suggest).
+// or a click elsewhere closes. Styles: css/overlay.css (.kit-suggest).
 
 import { h, clear } from './dom.js';
 
@@ -25,7 +25,7 @@ export function rankSuggestions(values, query) {
  * Returns { open, close, isOpen, destroy }.
  */
 export function attachSuggest(input, { values, title = () => '', newLabel = null, empty = 'Nothing yet: type a value', onChoose = () => {} }) {
-  const panel = h('div', { class: 'suggest', hidden: true, attrs: { role: 'listbox' } });
+  const panel = h('div', { class: 'kit-suggest', hidden: true, attrs: { role: 'listbox' } });
   let items = [];
   let active = -1;
 
@@ -41,7 +41,7 @@ export function attachSuggest(input, { values, title = () => '', newLabel = null
 
   function highlight(i) {
     active = i;
-    panel.querySelectorAll('.suggest-item').forEach((el, j) => {
+    panel.querySelectorAll('.kit-suggest-item').forEach((el, j) => {
       el.classList.toggle('active', j === i);
       if (j === i) el.scrollIntoView({ block: 'nearest' });
     });
@@ -73,11 +73,11 @@ export function attachSuggest(input, { values, title = () => '', newLabel = null
     if (typed && newLabel && !known) items.push({ value: typed, label: newLabel(typed), isNew: true });
     if (!items.length && !typed) { close(); return; }
     clear(panel,
-      h('div', { class: 'suggest-header' }, title(typed)),
-      items.length ? null : h('div', { class: 'suggest-empty' }, empty),
+      h('div', { class: 'kit-suggest-header' }, title(typed)),
+      items.length ? null : h('div', { class: 'kit-suggest-empty' }, empty),
       ...items.map((entry, i) => h('button', {
         type: 'button',
-        class: ['suggest-item', entry.isNew && 'new', entry.value === typed && 'current'],
+        class: ['kit-suggest-item', entry.isNew && 'new', entry.value === typed && 'current'],
         tabIndex: -1,
         attrs: { role: 'option' },
         // The focus stays in the field: the choice happens on click.

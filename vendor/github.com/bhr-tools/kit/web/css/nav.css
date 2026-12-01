@@ -3,6 +3,32 @@
 
 .tabbar { display: none; }
 
+/* The round + of a phone view (bottom right, above the tab bar, in thumb
+   reach): <button class="fab">. Phones only; hidden under dialogs and while
+   selecting. A toast leaves it free. */
+.fab { display: none; }
+@media (max-width: 768px) {
+  .fab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
+    z-index: 950;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-full);
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: var(--shadow);
+  }
+  .fab[hidden], body.has-modal .fab, body.selecting .fab { display: none; }
+  .fab .icon svg { width: 24px; height: 24px; stroke-width: 2.5; }
+  .fab:active { transform: scale(0.94); }
+  body:not(.has-modal):not(.selecting):has(.fab:not([hidden])) .toast { right: 88px; }
+}
+
 /* Password forms. */
 .auth-form { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
@@ -32,9 +58,10 @@
     box-shadow: 0 -0.5px 0 var(--sep);
   }
   body.has-modal .tabbar { display: none; }
-  .tab {
+  :where(.tabbar) .tab {
     display: flex;
     flex: 1;
+    min-width: 0;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -45,10 +72,10 @@
     font-weight: 600;
     letter-spacing: 0.01em;
   }
-  .tab.active { color: var(--accent); }
-  .tab-icon { position: relative; display: flex; }
-  .tab-icon .icon svg { width: 24px; height: 24px; stroke-width: 1.7; }
-  .tab .badge {
+  :where(.tabbar) .tab.active { color: var(--accent); }
+  :where(.tabbar) .tab-icon { position: relative; display: flex; }
+  :where(.tabbar) .tab-icon .icon svg { width: 24px; height: 24px; stroke-width: 1.7; }
+  :where(.tabbar) .tab .badge {
     position: absolute;
     top: -4px;
     left: calc(100% - 8px);
@@ -63,11 +90,14 @@
     line-height: 17px;
     text-align: center;
   }
-  .tab .badge.alert { background: var(--danger); color: var(--on-accent); }
-  .tab .badge:empty { display: none; }
+  :where(.tabbar) .tab .badge.alert { background: var(--danger); color: var(--on-accent); }
+  :where(.tabbar) .tab .badge:empty { display: none; }
   /* Text tabs (Inventory): bigger labels, the count beside them. */
+  :where(.tabbar) .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tabbar.text .tab { font-size: var(--fs-md); }
   .tabbar.text .tab.active .tab-label { text-decoration: underline 2px; text-underline-offset: 6px; }
+  /* Room for the underline, which overflow: hidden would cut. */
+  .tabbar.text .tab-label { padding-bottom: 9px; margin-bottom: -9px; }
   .tabbar.text .badge { position: static; margin-left: 4px; }
 
   /* Large title. Sticky and opaque: iOS 26 extends its colour under the
