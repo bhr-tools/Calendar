@@ -14,6 +14,7 @@ import { openAdvancedSearch } from './views/search.js';
 import { renderSidebar } from './views/sidebar.js';
 import { initKeys } from './keys.js';
 import { createLock } from '/kit/js/lock.js';
+import { monthCalendar } from '/kit/js/datefield.js';
 import { createUndo } from '/kit/js/undo.js';
 import { openHelp } from '/kit/js/help.js';
 import { tabBar } from '/kit/js/tabbar.js';
@@ -730,10 +731,20 @@ class App {
     openAdvancedSearch(this, { query: (e.title || '').trim(), exact: true });
   }
 
-  /** g: jumps to a day typed in words ("15 nov", "next friday", "2027-01-04"). */
+  /**
+   * g: jumps to a day, typed in words ("15 nov", "next friday", "2027-01-04")
+   * or picked in the kit's month calendar, which follows what is typed.
+   */
   goToDate() {
-    const input = h('input', { class: 'quick-input', placeholder: 'Go to… (15 nov, friday, 2027-01-04)', autocomplete: 'off' });
+    const input = h('input', { class: 'quick-input', placeholder: '15 nov, friday, 2027-01-04', autocomplete: 'off', attrs: { 'aria-label': 'Go to a day' } });
     const hint = h('div', { class: 'quick-bar' });
+    const go = (day) => {
+      modal.close();
+      this.state.selected = null;
+      this.setAnchor(day);
+    };
+    const month = (day) => monthCalendar(day, go, false);
+    let calendar = month(this.state.anchor);
     const parse = () => {
       const text = input.value.trim();
       if (!text) return null;
@@ -743,17 +754,17 @@ class App {
     input.addEventListener('input', () => {
       const day = parse();
       hint.replaceChildren(day ? h('span', { class: 'token-chip date' }, longDayLabel(day)) : '');
+      const next = month(day || this.state.anchor);
+      calendar.replaceWith(next);
+      calendar = next;
     });
     input.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter') return;
       ev.preventDefault();
       const day = parse();
-      if (!day) return;
-      modal.close();
-      this.state.selected = null;
-      this.setAnchor(day);
+      if (day) go(day);
     });
-    const modal = openModal({ className: 'quick-add', body: [input, hint] });
+    const modal = openModal({ className: 'quick-add goto', body: [input, hint, calendar] });
   }
 
   // -------------------------------------------------------------------------

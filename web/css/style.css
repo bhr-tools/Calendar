@@ -71,6 +71,7 @@ select.input { cursor: pointer; }
   display: flex;
   flex-direction: column;
   width: 248px;
+  scrollbar-gutter: stable;
   flex-shrink: 0;
   padding: 0 10px 10px;
   overflow-y: auto;
@@ -297,10 +298,10 @@ select.input { cursor: pointer; }
   touch-action: pan-y;
 }
 .event:hover { background: color-mix(in srgb, var(--cal) 32%, var(--bg)); }
-.event-title { overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.event-title { display: -webkit-box; flex-shrink: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); }
 .event-time, .event-location { overflow: hidden; color: var(--text-muted); font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
 .event.short { flex-direction: row; gap: 6px; padding-block: 0; align-items: center; }
-.event.short .event-title { white-space: nowrap; }
+.event.short .event-title { display: block; white-space: nowrap; }
 .event.past { opacity: 0.6; }
 .event.cancelled .event-title { text-decoration: line-through; }
 .event.readonly { border-left-style: dashed; }
@@ -472,64 +473,9 @@ select.input { cursor: pointer; }
 .editor-times.all-day .editor-duration,
 .editor-times.one-day .date-field.end,
 .editor-times.days .editor-duration { display: none; }
+.modal.editor .date-field { width: 10.5em; flex: none; }
 .editor-duration { margin-left: 4px; color: var(--text-dim); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 
-/* Date and time fields (ui/fields.js) */
-.picker-field {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-hover);
-  transition: border-color 0.15s;
-}
-.picker-field:focus-within { border-color: var(--accent); }
-.field-input {
-  min-width: 0;
-  height: 100%;
-  padding: 0 10px;
-  border: none;
-  background: transparent;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  outline: none;
-}
-.field-input::placeholder { color: var(--text-dim); }
-.date-field .field-input { width: 9.5em; padding-right: 0; }
-.time-field .field-input { width: 4.2em; text-align: center; padding: 0 6px; }
-.field-button { display: grid; place-items: center; height: 100%; padding: 0 8px; color: var(--text-dim); }
-.field-button:hover { color: var(--text); }
-.field-native { position: absolute; bottom: 0; left: 0; width: 100%; height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
-.time-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: -1px;
-  z-index: 20;
-  min-width: 100%;
-  max-height: 220px;
-  padding: 4px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.time-option {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 8px;
-  border-radius: 5px;
-  font-size: 0.84rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.time-option:hover { background: var(--surface-hover); }
-.time-option.active { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent); }
-.time-meta { color: var(--text-dim); }
 .editor-calendar { display: flex; align-items: center; gap: 8px; flex: 1; }
 .editor-calendar .calendar-dot { width: 12px; height: 12px; }
 .editor-readonly { color: var(--text-dim); font-size: 0.8rem; }
@@ -638,6 +584,9 @@ select.input { cursor: pointer; }
 .modal.quick-add { width: min(600px, 100%); align-self: flex-start; margin-top: 12dvh; }
 .modal.quick-add .modal-body { gap: 10px; padding: 14px 16px; }
 .modal.quick-add .modal-footer { display: none; }
+.modal.goto { width: min(320px, 100%); }
+.modal.goto .cal { width: 100%; }
+.modal.goto .quick-bar:empty { display: none; }
 .quick-input { width: 100%; border: none; background: transparent; font-size: 1.05rem; outline: none; }
 .quick-input::placeholder { color: var(--text-dim); }
 .quick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -701,7 +650,7 @@ select.input { cursor: pointer; }
 
 @media (max-width: 768px) {
   /* 16px text keeps iOS Safari from zooming into focused fields. */
-  .input, .field-input, .editor-title, .picker-input, .quick-input { font-size: 16px; }
+  .input, .editor-title, .picker-input, .quick-input { font-size: 16px; }
   /* One-line entry (go to a date, search): a card at the top over the
      dimmed page, not a pushed page (tap beside it to leave). */
   .modal-overlay:has(.picker) { align-items: flex-start; background: var(--backdrop); }
@@ -760,6 +709,8 @@ select.input { cursor: pointer; }
   .day-head { flex-direction: column; align-items: center; gap: 0; }
   .event-location { display: none; }
   .month-cell .chip-time { display: none; }
+  /* No room beside the day's number: the week shows in the 3-day and week views. */
+  .month-cell .week-number { display: none; }
 
   .statusbar { display: none; }
   .fab {

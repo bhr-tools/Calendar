@@ -152,6 +152,9 @@ export function renderGrid(app, days) {
   for (const s of layout(segments(events, days))) {
     const height = `max(calc(${(s.endMin - s.startMin) / 60} * var(--hour) - 2px), 14px)`;
     const short = s.endMin - s.startMin < 45;
+    // Whole lines of title that fit above the time (48px an hour at least,
+    // 15px a line): a wrapped title never shows a sliced line.
+    const lines = Math.max(1, Math.floor(((s.endMin - s.startMin) / 60 * 48 - 18) / 15.4));
     const el = h('div', {
       class: ['event', short && 'short', ...eventClasses(app, s.e)],
       dataset: { key: s.e.key },
@@ -161,6 +164,7 @@ export function renderGrid(app, days) {
         // The column's right edge stays free so a drag there creates an event, as in Google Calendar.
         left: `calc(${s.col / s.cols} * (100% - var(--create-margin)) + 1px)`,
         width: `calc((100% - var(--create-margin)) / ${s.cols} - 3px)`,
+        '--lines': lines,
       },
       title: `${s.e.title || '(No title)'}\n${hhmm(s.e.start)} – ${hhmm(s.e.end)}${s.e.location ? `\n${s.e.location}` : ''}`,
     },

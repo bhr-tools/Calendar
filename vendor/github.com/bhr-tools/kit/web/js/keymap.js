@@ -6,6 +6,8 @@
 //   { keys: ['C-d'], … }      with Ctrl
 //   { digit: true, run(n) {} } 1–9 and 0, and the same keys on AZERTY
 //                             (& é " ' ( - è _ ç à) without Shift
+//   { keys: ['1'], … }        a digit key also fires on its AZERTY key (&),
+//                             and the help always shows the AZERTY key
 //   { …, hidden: true }       left out of the ? help
 //   { keys, label, group }    without run: only listed in the ? help (keys a
 //                             dialog handles itself, such as Ctrl+Enter)
@@ -62,6 +64,9 @@ export function createMatcher(getTable, { onTimeout } = {}) {
     // A wrong second key: try it on its own.
     if (seq !== key) return feed(key);
     if (key in DIGITS) {
+      // AZERTY: & is 1 without Shift.
+      const same = find(String(DIGITS[key]));
+      if (same) return { binding: same };
       const binding = live().find((b) => b.digit);
       if (binding) return { binding, digit: DIGITS[key] };
     }
@@ -73,9 +78,15 @@ export function createMatcher(getTable, { onTimeout } = {}) {
 
 const NAMES = { ' ': 'Space', ArrowDown: '↓', ArrowUp: '↑', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Delete: 'Del' };
 
-/** How a key of a table is shown: 'C-d' → 'Ctrl+d', ' ' → 'Space'. */
+const AZERTY = ['à', '&', 'é', '"', "'", '(', '-', 'è', '_', 'ç'];
+
+/**
+ * How a key of a table is shown: 'C-d' → 'Ctrl+d', ' ' → 'Space'. Digits are
+ * shown as the AZERTY keys typed without Shift: '1' → '&', '1–3' → '&–"'.
+ */
 export function displayKey(key) {
   if (key.startsWith('C-') && key.length > 2) return `Ctrl+${key.slice(2)}`;
+  if (/^\d(–\d)?$/.test(key)) return key.replace(/\d/g, (d) => AZERTY[d]);
   return NAMES[key] ?? key;
 }
 

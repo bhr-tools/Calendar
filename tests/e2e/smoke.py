@@ -102,13 +102,13 @@ def desktop(browser):
     expect(page.locator(".editor-times")).to_have_class("editor-times one-day")
     expect(page.locator(".editor-duration")).to_have_text("1h30")
     # An end before the start means the next day: the end day appears.
-    page.locator(".time-field .field-input").nth(1).fill("8")
+    page.locator(".time-field input").nth(1).fill("8")
     page.keyboard.press("Enter")
     expect(page.locator(".editor-times")).to_have_class("editor-times days")
-    expect(page.locator(".date-field.end .field-input")).to_have_value("Wed 28 Oct")
-    page.locator(".date-field.end .field-input").fill("27 oct")
+    expect(page.locator(".date-field.end input")).to_have_value("Wed 28 Oct")
+    page.locator(".date-field.end input").fill("27 oct")
     page.keyboard.press("Enter")
-    page.locator(".time-field .field-input").nth(1).fill("11h30")
+    page.locator(".time-field input").nth(1).fill("11h30")
     page.keyboard.press("Tab")
     expect(page.locator(".editor-times")).to_have_class("editor-times one-day")
     page.locator(".editor-title").fill("Deep work: calendar")
@@ -197,7 +197,7 @@ def desktop(browser):
     page.keyboard.press("t")
     page.keyboard.press("a")
     page.locator(".editor-title").fill("Standup")
-    times = page.locator(".time-field .field-input")
+    times = page.locator(".time-field input")
     times.first.fill("9h")
     page.keyboard.press("Tab")
     # The end kept the length (one hour) and its list shows durations.
@@ -264,6 +264,16 @@ def desktop(browser):
         expect(page.locator(".editor-readonly").first).to_contain_text("read-only")
         page.keyboard.press("Escape")
         page.keyboard.press("t")
+
+    # Go to a day: the kit's month calendar follows what is typed, a click jumps.
+    page.keyboard.press("g")
+    page.keyboard.type("15 nov")
+    expect(page.locator(".modal.goto .cal-title")).to_have_text("November 2026")
+    expect(page.locator(".modal.goto .cal-day.selected")).to_have_text("15")
+    page.locator(".modal.goto .cal-day[aria-label='Tue 17 Nov']").click()
+    expect(page.locator(".modal.goto")).to_have_count(0)
+    expect(page.locator("#view-title")).to_contain_text("Nov")
+    page.keyboard.press("t")
 
     # Month view, search, help, light theme.
     page.keyboard.press("m")

@@ -22,7 +22,7 @@ Press `?` in the app to show the cheatsheet.
 | `h` / `l` (or `←` / `→`) | Previous / next day, week or month |
 | `t` | Today |
 | `d` / `w` / `m` | Three days (yesterday, today, tomorrow) / week / month view |
-| `g` | Go to a date (`15 nov`, `friday`, `2027-01-04`) |
+| `g` | Go to a date: typed (`15 nov`, `friday`, `2027-01-04`) or picked in the month calendar |
 | `j` / `k` (or `↓` / `↑`) | Next / previous event |
 | `Enter` or `e` | Open the selected event |
 | `a` | New event on the focused day |

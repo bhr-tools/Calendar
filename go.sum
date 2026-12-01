@@ -1,5 +1,5 @@
-github.com/bhr-tools/kit v0.1.16 h1:j6TiE8LXN93fF8jk1FfWRcfuNUnw2xVmDlr7gFi8lYk=
-github.com/bhr-tools/kit v0.1.16/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
+github.com/bhr-tools/kit v0.1.20 h1:uihv9eLhkfUPFkSBh8hZdDB0Bvy/JKbtrGAuylPusdw=
+github.com/bhr-tools/kit v0.1.20/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608 h1:5XWaET4YAcppq3l1/Yh2ay5VmQjUdq6qhJuucdGbmOY=

@@ -4,7 +4,7 @@
 import { h, icon, mapsUrl } from '../dom.js';
 import { openModal, openPopover } from '/kit/js/overlay.js';
 import { MINUTE, RRULE_DAYS, WEEKDAYS, addDays, atMinutes, dayLabel, daysBetween, hhmm, isoDate, minutesOf, parseISO, rruleLabel } from '../dates.js';
-import { dateField, durationLabel, timeField } from '../ui/fields.js';
+import { dateField, durationLabel, timeField } from '/kit/js/datefield.js';
 
 /** Splits "FREQ=…;UNTIL=…" into the rule without UNTIL and the until day. */
 function splitUntil(rule) {
@@ -65,7 +65,10 @@ export function openEditor(app, e, { isNew = false } = {}) {
   const endAt = () => atMinutes(span.endDay, span.endMin);
   const sameDay = () => span.endDay === span.startDay;
 
-  const startDate = dateField(span.startDay, {
+  const startDate = dateField({
+    value: span.startDay,
+    optional: false,
+    label: 'Start day',
     disabled: readOnly,
     onChange: (day) => {
       // Moving the start keeps the length.
@@ -74,7 +77,9 @@ export function openEditor(app, e, { isNew = false } = {}) {
       refresh();
     },
   });
-  const startTime = timeField(span.startMin, {
+  const startTime = timeField({
+    value: span.startMin,
+    label: 'Start time',
     disabled: readOnly,
     onChange: (m) => {
       const end = new Date(endAt().getTime() + (m - span.startMin) * MINUTE);
@@ -84,14 +89,19 @@ export function openEditor(app, e, { isNew = false } = {}) {
       refresh();
     },
   });
-  const endDate = dateField(span.endDay, {
+  const endDate = dateField({
+    value: span.endDay,
+    optional: false,
+    label: 'End day',
     disabled: readOnly,
     onChange: (day) => {
       span.endDay = day;
       refresh();
     },
   });
-  const endTime = timeField(span.endMin, {
+  const endTime = timeField({
+    value: span.endMin,
+    label: 'End time',
     disabled: readOnly,
     // On a one-day event the list counts from the start, with durations.
     after: () => (allDay.checked || !sameDay() ? null : span.startMin),
@@ -112,7 +122,7 @@ export function openEditor(app, e, { isNew = false } = {}) {
   const { base, until } = splitUntil(e.rrule || '');
   const repeat = h('select', { class: 'input', disabled: readOnly },
     repeatOptions(startDay, base).map(([value, label]) => h('option', { value, selected: value === base }, label)));
-  const untilInput = dateField(until, { optional: true, placeholder: 'Forever', disabled: readOnly });
+  const untilInput = dateField({ value: until, placeholder: 'Forever', label: 'Until', disabled: readOnly });
   const untilRow = h('div', { class: 'editor-row' }, h('span', { class: 'icon' }), h('span', { class: 'field-label' }, 'Until'), untilInput.el);
 
   const calendar = readOnly ? null : calendarSelect(app, cal?.id);
