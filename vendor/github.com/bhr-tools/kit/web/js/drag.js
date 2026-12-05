@@ -1,7 +1,10 @@
 // Dragging rows, with the mouse or (after a long press) a finger:
-//   sortable()  reorders a list; where the row lands is one line in the gap
-//               between two rows (never an outline on the rows), and pulling
-//               right or left picks the nesting depth when the list nests;
+//   sortable()  reorders a list, the way Todoist does: the dragged row (and
+//               the rows that move with it) leaves the list while it is
+//               dragged, its title follows the pointer, and where it lands is
+//               one line in the gap between two rows (never an outline on
+//               the rows); pulling right or left picks the nesting depth when
+//               the list nests;
 //   draggable() drops a row on a target (a folder, a project, a box), which
 //               lights up while the row is over it.
 // sortable() takes targets too: a task dragged onto a sidebar project.
@@ -64,13 +67,20 @@ function lightTarget(current, next) {
  * Starts dragging a row from a pointerdown. Shared by sortable and
  * draggable; `gaps(point)` (sortable) returns where the line goes, or null.
  */
-function drag(down, row, { key, label, gaps, targets, onDrop, onDropOn, onClick, immediate }) {
+function drag(down, row, { key, label, gaps, targets, onDrop, onDropOn, onClick, immediate, lifted = () => [row] }) {
   let over = null;
   let place = null;
+  // sortable: the rows that leave the list during the drag; draggable: the
+  // row stays in place, faded.
+  let gone = [];
   follow(down, {
     onStart(p) {
       dragging = true;
       row.classList.add('dragging');
+      if (gaps) {
+        gone = lifted();
+        for (const r of gone) r.classList.add('drag-source');
+      }
       showGhost(label?.(row), p);
     },
     onMove(p) {
@@ -92,6 +102,8 @@ function drag(down, row, { key, label, gaps, targets, onDrop, onDropOn, onClick,
   });
   function cleanup() {
     row.classList.remove('dragging');
+    for (const r of gone) r.classList.remove('drag-source');
+    gone = [];
     lightTarget(over, null);
     over = null;
     place = null;
@@ -149,7 +161,8 @@ export function sortable(container, { handle = null, indent = 0, depthOf = () =>
         result: { index: gap.index, depth, ...resolveDrop(rows, gap.index, depth) },
       };
     };
-    drag(down, row, { key, label, gaps, targets, onDrop: onMove, onDropOn, immediate: !!handle });
+    const lifted = () => [row, ...[...container.children].filter((r) => r !== row && r.dataset.key && hidden(key, r))];
+    drag(down, row, { key, label, gaps, targets, onDrop: onMove, onDropOn, immediate: !!handle, lifted });
   });
 }
 

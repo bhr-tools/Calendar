@@ -27,8 +27,19 @@
 /* What a row is grabbed by (sortable's handle): dragging it never scrolls. */
 .drag-handle { touch-action: none; cursor: grab; color: var(--text-dim); }
 
-/* The row being dragged stays in place, faded; a ghost follows the pointer. */
+/* A row dropped on a target stays in place, faded; a ghost follows the
+   pointer. A row being reordered leaves the list instead (Todoist): folded
+   to nothing but kept in the page, so that the touch that drags it goes on. */
 .dragging { opacity: 0.4; }
+.drag-source {
+  height: 0 !important;
+  min-height: 0 !important;
+  margin-block: 0 !important;
+  padding-block: 0 !important;
+  border-block-width: 0 !important;
+  overflow: hidden !important;
+  opacity: 0;
+}
 body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
 .drag-ghost {
   position: fixed;
@@ -79,4 +90,5 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .pull-hint { display: block; position: relative; height: 0; opacity: 0; }
   .pull-hint span { position: absolute; top: 18px; right: 0; left: 0; color: var(--text-dim); font-size: var(--fs-sm); text-align: center; }
   .pull-hint.ready span { color: var(--accent); font-weight: 600; }
+  .pull-hint.busy span { color: var(--accent); }
 }

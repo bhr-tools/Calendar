@@ -104,7 +104,7 @@
 
 .modal-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 0 20px 18px; overflow-y: auto; overscroll-behavior: contain; }
 .modal-header + .modal-body { padding-top: 2px; }
-.modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
 .dialog-message { color: var(--text-muted); font-size: var(--fs); }
 
 /* ==========================================================================

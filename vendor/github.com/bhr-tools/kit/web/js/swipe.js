@@ -119,18 +119,67 @@ export function swipeable(row, { left, right }) {
 }
 
 /**
- * Pulled past its top (the bounce of iOS), `list` runs `run` once let go.
- * `hint` is shown in the space the bounce opens.
+ * Pull to refresh, as in the mail apps of a phone: at the top of `list`, a
+ * finger pulling down drags the list with it (with resistance) and shows
+ * `hint` in the space it opens; let go past PULL, `run` runs, the list
+ * waits a little lower until it resolves, then goes back. Touch only, on
+ * every phone (no need of the bounce of iOS, which is switched off here so
+ * the two do not add up). While `run` runs, the hint's text becomes its
+ * `data-busy` attribute, if it has one ("Checking for new mail…").
  */
 export function pullToRefresh(list, hint, run) {
-  list.addEventListener('scroll', () => {
-    const y = -list.scrollTop;
+  let start = null; // clientY where a pull from the top began
+  let pulled = 0;
+  let busy = false;
+  const label = hint.querySelector('span') || hint;
+  const idle = label.textContent;
+  list.style.overscrollBehaviorY = 'none';
+  const show = (y, animate) => {
+    list.style.transition = animate ? 'transform 0.2s ease-out' : 'none';
+    list.style.transform = y ? `translateY(${y}px)` : '';
     hint.style.opacity = y > 0 ? String(Math.min(1, y / PULL)) : '';
     hint.classList.toggle('ready', y > PULL);
+  };
+  list.addEventListener('touchstart', (e) => {
+    start = !busy && e.touches.length === 1 && list.scrollTop <= 0 ? e.touches[0].clientY : null;
+    pulled = 0;
   }, { passive: true });
-  list.addEventListener('touchend', () => {
-    if (-list.scrollTop > PULL) run();
+  list.addEventListener('touchmove', (e) => {
+    if (start === null) return;
+    const dy = e.touches[0].clientY - start;
+    if (dy <= 0 || list.scrollTop > 0) {
+      if (pulled) show(0, false);
+      pulled = 0;
+      if (dy < -START) start = null; // a scroll up: not a pull
+      return;
+    }
+    pulled = Math.min(dy * 0.5, PULL * 1.6);
+    show(pulled, false);
   }, { passive: true });
+  const release = async () => {
+    if (start === null) return;
+    start = null;
+    if (pulled <= PULL) {
+      pulled = 0;
+      show(0, true);
+      return;
+    }
+    pulled = 0;
+    busy = true;
+    show(PULL * 0.75, true);
+    hint.classList.add('busy');
+    if (hint.dataset.busy) label.textContent = hint.dataset.busy;
+    try {
+      await run();
+    } finally {
+      busy = false;
+      hint.classList.remove('busy', 'ready');
+      label.textContent = idle;
+      show(0, true);
+    }
+  };
+  list.addEventListener('touchend', release, { passive: true });
+  list.addEventListener('touchcancel', release, { passive: true });
 }
 
 /**

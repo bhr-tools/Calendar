@@ -50,7 +50,8 @@ export function createUndo({ toast = () => {}, limit = UNDO_LIMIT } = {}) {
       toast(err?.message || 'Could not undo', { type: 'error' });
       return false;
     }
-    toast(entry.undone ?? `Undone: ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}`, { type: 'success' });
+    // The label as it is: it may start with a name (a folder, a project).
+    toast(entry.undone ?? `Undone: ${entry.label}`, { type: 'success' });
     return true;
   }
 

@@ -1,4 +1,4 @@
-# github.com/bhr-tools/kit v0.1.23
+# github.com/bhr-tools/kit v0.1.27
 ## explicit; go 1.26.0
 github.com/bhr-tools/kit/auth
 github.com/bhr-tools/kit/httpx

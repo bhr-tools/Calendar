@@ -3,7 +3,7 @@ module github.com/bhr-tools/calendar
 go 1.26.0
 
 require (
-	github.com/bhr-tools/kit v0.1.23
+	github.com/bhr-tools/kit v0.1.27
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
 	github.com/google/uuid v1.6.0
 	github.com/teambition/rrule-go v1.8.2
